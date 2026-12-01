@@ -231,3 +231,12 @@ def test_taiwan_summer_time_birth():
     y, m, d, h, mi, sex, lon, tz = parse_code("19750701-1200-M-Taipei")
     ts, corr, off = true_solar(datetime.datetime(y, m, d, h, mi), lon, tz)
     assert off == 9.0 and round(corr) == -57 and (ts.hour, ts.minute) == (11, 2)
+
+
+def test_desk_writes_file(tmp_path):
+    """桌面用：资料码打错会要求重输，最后存成 txt"""
+    from mingli.__main__ import desk
+    answers = iter(["19870305-0100-M-古今", "19870305-0100-M-KualaLumpur"])
+    path = desk(None, "y", str(tmp_path), ask=lambda _: next(answers))
+    txt = open(path, encoding="utf-8-sig").read()
+    assert "壬子" in txt and "照钟表时间" in txt and "癸丑  癸丑" in txt

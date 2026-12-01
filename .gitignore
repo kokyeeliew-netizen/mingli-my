@@ -8,3 +8,7 @@ __pycache__/
 OCR*/
 # 填了自己 WhatsApp 号码的资料表，不公开
 web/intake.personal.html
+# Windows 安装检查产生的记录
+setup/*_log.txt
+# 客户资料（个人资料，不公开）
+客户资料/

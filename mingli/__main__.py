@@ -9,6 +9,7 @@
   python -m mingli cities
   python -m mingli ask                     # 问答模式：一步一步问，出生地从列表里选
   python -m mingli code 19870305-0100-M-KualaLumpur [--ziwei] [--clock]   # 用客户资料表的"资料码"排盘
+  python -m mingli desk [资料码] [y]       # 桌面用：问资料码 → 八字+紫微存成 txt 并打开（Windows 双击 排盘.bat）
 """
 import argparse
 import os
@@ -108,6 +109,43 @@ def parse_code(code):
     return (dt.year, dt.month, dt.day, dt.hour, dt.minute, sex) + resolve_place(place)
 
 
+def desk(code=None, clock=None, outdir="客户资料", ask=input):
+    """桌面用：输入资料码，八字 + 紫微（可加照钟表时间的盘）存成 客户资料/资料码.txt，并用记事本打开"""
+    while True:
+        if not code:
+            code = ask("请贴上资料码（例 19870305-0100-M-KualaLumpur），再按 Enter：").strip()
+        try:
+            y, m, d, h, mi, sex, lon, tz = parse_code(code)
+            break
+        except ValueError as e:
+            print(f"  {e}")
+            code = None
+    if clock is None:
+        clock = ask("要不要同时排照钟表时间的盘来定盘？（时间来源是家人记得、不太确定时要）输入 y 再按 Enter，不要就直接按 Enter：")
+    clock = str(clock).strip().lower() in ("y", "yes", "1", "要")
+    parts = [("真太阳时", lon, tz)] + ([("照钟表时间（定盘对照用）", None, None)] if clock else [])
+    out = []
+    for title, ln, z in parts:
+        out.append(f"===== {title} =====")
+        out.append(bazi.run(y, m, d, h, mi, sex, ln, z))
+        try:
+            out.append("\n" + _ziwei(y, m, d, h, mi, sex, ln, z, capture=True))
+        except (ValueError, OSError, subprocess.CalledProcessError) as e:
+            out.append(f"\n（紫微没排出来：{e}）")
+        out.append("")
+    os.makedirs(outdir, exist_ok=True)
+    path = os.path.abspath(os.path.join(outdir, code.strip() + ".txt"))
+    with open(path, "w", encoding="utf-8-sig") as f:   # 带 BOM，Windows 记事本才不会乱码
+        f.write("\n".join(out))
+    print(f"完成，结果存在：{path}")
+    if hasattr(os, "startfile"):
+        try:
+            os.startfile(path)
+        except OSError:
+            pass
+    return path
+
+
 def main(argv=None):
     try:
         _main(argv)
@@ -131,6 +169,10 @@ def _main(argv=None):
     qm.add_argument("args", nargs="+")
     sub.add_parser("cities", help="列出内建城市经度")
     sub.add_parser("ask", help="问答模式：出生地从列表选，不用自己打")
+    dk = sub.add_parser("desk", help="桌面用：资料码 → 八字+紫微 txt 并打开")
+    dk.add_argument("code", nargs="?")
+    dk.add_argument("clock", nargs="?")
+    dk.add_argument("--out", default="客户资料")
     cd = sub.add_parser("code", help="用客户资料表的资料码排盘")
     cd.add_argument("code")
     cd.add_argument("--ziwei", action="store_true", help="同时排紫微斗数")
@@ -147,6 +189,8 @@ def _main(argv=None):
         sys.exit(_ziwei(a.year, a.month, a.day, a.hour, a.minute, a.sex, lon, a.tz or tz))
     elif a.cmd == "ask":
         interactive()
+    elif a.cmd == "desk":
+        desk(a.code, a.clock, a.out)
     elif a.cmd == "code":
         y, m, d, h, mi, sex, lon, tz = parse_code(a.code)
         if a.clock:

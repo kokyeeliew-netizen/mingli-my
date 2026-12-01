@@ -43,6 +43,14 @@ pip install -r requirements.txt
 npm install            # 只有用紫微斗数才需要
 ```
 
+### Windows 一键安装
+
+已经装好 Python 和 Node.js 的话，打开 `setup` 文件夹：
+1. 双击 `1_check.bat`：检查电脑装了什么，结果存在 `setup/setup_log.txt`。
+2. 双击 `2_install.bat`：安装所需套件、跑测试，结果存在 `setup/install_log.txt`，看到 `passed` 就是装好了。
+
+日常排盘：`python -m mingli desk`，贴上资料码，八字和紫微会存成 `客户资料/资料码.txt` 并自动打开（`客户资料/` 已列入 `.gitignore`，不会被公开）。
+
 ## 用法
 
 ```bash
