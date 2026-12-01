@@ -8,7 +8,7 @@
   python -m mingli qimen ju 阳 3 庚午 [甲子]
   python -m mingli cities
   python -m mingli ask                     # 问答模式：一步一步问，出生地从列表里选
-  python -m mingli code 19870305-0100-M-KualaLumpur [--ziwei]   # 用客户资料表的"资料码"排盘
+  python -m mingli code 19870305-0100-M-KualaLumpur [--ziwei] [--clock]   # 用客户资料表的"资料码"排盘
 """
 import argparse
 import os
@@ -19,7 +19,7 @@ import sys
 from . import bazi, meihua, qimen
 import datetime
 
-from .mytime import PLACES, parse_place
+from .mytime import PLACES, parse_place, resolve_place
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -29,7 +29,7 @@ def _birth_args(p):
         p.add_argument(n, type=int)
     p.add_argument("sex", nargs="?", default="男", choices=["男", "女", "M", "F"])
     p.add_argument("--place", default="吉隆坡",
-                   help="出生地：城市名（见 cities）或东经度数；0 = 不做真太阳时校正。默认吉隆坡")
+                   help="出生地：城市名（见 cities，含台湾）或东经度数；0 = 不做真太阳时校正。默认吉隆坡")
     p.add_argument("--tz", default=None,
                    help="IANA 时区名，默认按经度判断西马/东马，例如 Asia/Hong_Kong")
 
@@ -63,14 +63,14 @@ def interactive(ask=input):
     t = _ask_until("出生时间，24 小时制（例 14:30）：",
                    lambda v: datetime.datetime.strptime(v, "%H:%M").time(), ask)
     sex = ["男", "女"][_choose("性别：", ["男", "女"], ask)]
-    where = _choose("出生地：", ["马来西亚／新加坡（从列表选城市）", "其他国家（自己输入经度和时区）",
+    where = _choose("出生地：", ["马来西亚／新加坡／台湾（从列表选城市）", "其他国家（自己输入经度和时区）",
                                  "不做真太阳时校正（照钟表时间）"], ask)
     tz = None
     if where == 0:
         st = PLACES[_choose("哪一州？", [f"{x['state']} {x['state_en']}" for x in PLACES], ask)]
         c = st["cities"][_choose(f"{st['state']}哪个城市？（不在列表就选最近的）",
                                  [f"{x['zh']} {x['en']}" for x in st["cities"]], ask)]
-        place, lon = c["zh"], c["lon"]
+        place, lon, tz = c["zh"], c["lon"], st.get("tz")
     elif where == 1:
         lon = _ask_until("出生地东经度数（例 香港 114.17）：", float, ask)
         tz = ask("时区名（例 Asia/Hong_Kong）：").strip() or None
@@ -98,14 +98,14 @@ def _ziwei(y, m, d, h, mi, sex, lon, tz, capture=False):
 
 
 def parse_code(code):
-    """资料码 19870305-0100-M-KualaLumpur → (年, 月, 日, 时, 分, 性别, 经度)"""
+    """资料码 19870305-0100-M-KualaLumpur → (年, 月, 日, 时, 分, 性别, 经度, 时区)"""
     try:
         ymd, hm, sx, place = code.strip().split("-", 3)
         dt = datetime.datetime.strptime(ymd + hm, "%Y%m%d%H%M")
         sex = {"M": "男", "F": "女", "男": "男", "女": "女"}[sx.upper() if sx in "mfMF" else sx]
     except (ValueError, KeyError):
         raise ValueError(f"资料码「{code}」格式不对，应该像 19870305-0100-M-KualaLumpur") from None
-    return dt.year, dt.month, dt.day, dt.hour, dt.minute, sex, parse_place(place)
+    return (dt.year, dt.month, dt.day, dt.hour, dt.minute, sex) + resolve_place(place)
 
 
 def main(argv=None):
@@ -120,7 +120,7 @@ def main(argv=None):
 def _main(argv=None):
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")  # Windows 终端显示中文
-    ap = argparse.ArgumentParser(prog="python -m mingli", description="八字／紫微／梅花／奇门排盘（马来西亚时区）")
+    ap = argparse.ArgumentParser(prog="python -m mingli", description="八字／紫微／梅花／奇门排盘（马来西亚、台湾历史时区）")
     sub = ap.add_subparsers(dest="cmd", required=True)
     _birth_args(sub.add_parser("bazi", help="八字 + 生命灵数"))
     _birth_args(sub.add_parser("ziwei", help="紫微斗数（需要 Node.js）"))
@@ -134,22 +134,27 @@ def _main(argv=None):
     cd = sub.add_parser("code", help="用客户资料表的资料码排盘")
     cd.add_argument("code")
     cd.add_argument("--ziwei", action="store_true", help="同时排紫微斗数")
+    cd.add_argument("--clock", action="store_true", help="照钟表时间排（不做真太阳时校正），用来跟真太阳时的盘对照定盘")
     a = ap.parse_args(argv)
     if getattr(a, "sex", None) in ("M", "F"):
         a.sex = "男" if a.sex == "M" else "女"
 
     if a.cmd == "bazi":
-        print(bazi.run(a.year, a.month, a.day, a.hour, a.minute, a.sex, parse_place(a.place), a.tz))
+        lon, tz = resolve_place(a.place)
+        print(bazi.run(a.year, a.month, a.day, a.hour, a.minute, a.sex, lon, a.tz or tz))
     elif a.cmd == "ziwei":
-        sys.exit(_ziwei(a.year, a.month, a.day, a.hour, a.minute, a.sex, parse_place(a.place), a.tz))
+        lon, tz = resolve_place(a.place)
+        sys.exit(_ziwei(a.year, a.month, a.day, a.hour, a.minute, a.sex, lon, a.tz or tz))
     elif a.cmd == "ask":
         interactive()
     elif a.cmd == "code":
-        y, m, d, h, mi, sex, lon = parse_code(a.code)
-        print(bazi.run(y, m, d, h, mi, sex, lon))
+        y, m, d, h, mi, sex, lon, tz = parse_code(a.code)
+        if a.clock:
+            lon, tz = None, None
+        print(bazi.run(y, m, d, h, mi, sex, lon, tz))
         if a.ziwei:
             print()
-            print(_ziwei(y, m, d, h, mi, sex, lon, None, capture=True))
+            print(_ziwei(y, m, d, h, mi, sex, lon, tz, capture=True))
     elif a.cmd == "meihua":
         print(meihua.by_time(*a.nums) if a.mode == "time" else meihua.by_numbers(*a.nums[:2]))
     elif a.cmd == "qimen":

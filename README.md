@@ -1,6 +1,6 @@
 # mingli-my 命理排盘工具（马来西亚版）
 
-八字、紫微斗数、梅花易数、奇门遁甲四合一的命令行排盘工具，**内建马来西亚／新加坡历史时区和真太阳时校正**。
+八字、紫微斗数、梅花易数、奇门遁甲四合一的命令行排盘工具，**内建马来西亚、新加坡、台湾的历史时区和真太阳时校正**。
 
 > English summary at the bottom.
 
@@ -16,6 +16,8 @@
 | 东马（沙巴、砂拉越），1933 年后（日据除外） | UTC+8 | 古晋约 39 分，亚庇约 16 分 |
 
 （表中数字未计均时差，全年还会再差 ±16 分钟以内，程序会自动算进去。）
+
+**台湾**也已内建 20 个县市。台湾 1937–45 年用东京时间（UTC+9），1945–61、1974–75、1979 年夏天实施"日光节约时间"，钟表拨快一小时。这些年份夏天出生的人，很多排盘软件会忘了扣回这一小时，本工具会按出生当天自动处理。例：1975-07-01 12:00 台北出生，当时是夏令时间，真太阳时约 11:02。
 
 举例：1985-1-15 13:20 在槟城出生，照钟表是**未时**，校正后真太阳时 11:52，其实是**午时**，紫微命宫和八字时柱都会不同。
 
@@ -50,6 +52,7 @@ python -m mingli bazi 1990 5 17 14 30 男
 # 指定出生地：城市名或东经度数
 python -m mingli bazi 1975 6 1 12 0 女 --place 古晋
 python -m mingli bazi 1975 6 1 12 0 女 --place 116.07
+python -m mingli bazi 1975 7 1 12 0 男 --place 台北      # 台湾城市自动用台湾时区（含夏令时间）
 
 # 不做真太阳时校正（照钟表时间）
 python -m mingli bazi 1990 5 17 14 30 男 --place 0
@@ -68,7 +71,7 @@ python -m mingli meihua num 7 5
 python -m mingli qimen 2027 3 15 10 30
 python -m mingli qimen ju 阳 3 庚午        # 直接指定局，用来对书
 
-# 列出内建城市（按州分组，55 个城镇）
+# 列出内建城市（马来西亚按州分组 55 个、台湾 20 个）
 python -m mingli cities
 
 # 问答模式：一步一步问，州属和城市从编号列表里选，不用打字
@@ -155,6 +158,8 @@ Most BaZi tools assume China Standard Time and ignore historical time zones. For
 - West Malaysia and Singapore used UTC+7:30 until 31 Dec 1981 (UTC+7:20 / +7 before Sep 1941).
 - The Japanese occupation (1942–45) used UTC+9.
 - East Malaysia (Sabah, Sarawak) has used UTC+8 since 1933.
+
+Taiwan is built in too (UTC+9 in 1937–45 and summer time in 1945–61, 1974–75 and 1979).
 
 This toolkit looks up the historical UTC offset for the birth date (IANA tz database), converts clock time to local apparent solar time using the birth longitude, and only then casts the chart. Worked examples from the reference books are included as automated tests.
 

@@ -153,6 +153,8 @@ def test_place_names(name, lon):
 def test_places_east_west():
     """沙巴、砂拉越、纳闽的城市都在东经 109° 以东（自动用东马时区），其余都在以西"""
     for st in mytime.PLACES:
+        if st.get("tz"):          # 台湾、新加坡有自己的时区，不靠经度判断
+            continue
         for c in st["cities"]:
             assert (c["lon"] >= 109) == (st["state_en"] in ("Sarawak", "Sabah", "Labuan")), c
 
@@ -183,8 +185,9 @@ def test_every_city_english_name_works_in_cli():
 def test_ref_code():
     """客户资料表的资料码可以直接排盘"""
     from mingli.__main__ import parse_code
-    assert parse_code("19870305-0100-M-KualaLumpur") == (1987, 3, 5, 1, 0, "男", 101.69)
-    assert parse_code("19750601-1200-F-KotaKinabalu")[5:] == ("女", 116.07)
+    assert parse_code("19870305-0100-M-KualaLumpur") == (1987, 3, 5, 1, 0, "男", 101.69, None)
+    assert parse_code("19750601-1200-F-KotaKinabalu")[5:] == ("女", 116.07, None)
+    assert parse_code("19750701-1200-M-NewTaipei")[6:] == (121.46, "Asia/Taipei")
     with pytest.raises(ValueError, match="格式不对"):
         parse_code("1987-03-05")
     with pytest.raises(ValueError, match="古晋"):
@@ -200,3 +203,31 @@ def test_web_page_has_no_command():
 def test_web_has_lunar_and_time_source():
     html = open(os.path.join(ROOT, "web", "intake.template.html"), encoding="utf-8").read()
     assert "lunar-javascript@1.7.8" in html and 'name="src"' in html and "刘老师" in html
+
+
+# ---------- 台湾 ----------
+@pytest.mark.parametrize("dt,expect", [
+    (datetime.datetime(1940, 6, 1), 9.0),    # 日据，东京时间
+    (datetime.datetime(1955, 7, 1), 9.0),    # 夏令时间
+    (datetime.datetime(1955, 1, 1), 8.0),
+    (datetime.datetime(1979, 7, 15), 9.0),   # 1979 夏令时间
+    (datetime.datetime(1985, 7, 1), 8.0),
+])
+def test_taiwan_offsets(dt, expect):
+    assert utc_offset_hours(dt, "Asia/Taipei") == pytest.approx(expect)
+
+
+def test_taiwan_city_uses_taipei_tz():
+    """台湾城市用台湾时区，不会因为经度 >109° 被当成东马"""
+    assert mytime.resolve_place("台北") == (121.56, "Asia/Taipei")
+    assert mytime.resolve_place("臺南") == (120.21, "Asia/Taipei")
+    assert mytime.resolve_place("Kaohsiung") == (120.30, "Asia/Taipei")
+    assert mytime.resolve_place("古晋") == (110.34, None)
+
+
+def test_taiwan_summer_time_birth():
+    """台北 1975-07-01 12:00 出生：当时是夏令时间 UTC+9，真太阳时约 11:02"""
+    from mingli.__main__ import parse_code
+    y, m, d, h, mi, sex, lon, tz = parse_code("19750701-1200-M-Taipei")
+    ts, corr, off = true_solar(datetime.datetime(y, m, d, h, mi), lon, tz)
+    assert off == 9.0 and round(corr) == -57 and (ts.hour, ts.minute) == (11, 2)
