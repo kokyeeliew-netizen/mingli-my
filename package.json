@@ -1,0 +1,14 @@
+{
+  "name": "mingli-my",
+  "version": "0.1.0",
+  "description": "紫微斗数排盘（马来西亚历史时区 + 真太阳时），Python 主程序的 Node 部分",
+  "main": "js/ziwei.js",
+  "scripts": {
+    "ziwei": "node js/ziwei.js"
+  },
+  "license": "MIT",
+  "private": true,
+  "dependencies": {
+    "iztro": "^2.6.5"
+  }
+}

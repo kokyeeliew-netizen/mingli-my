@@ -1,0 +1,3 @@
+lunar-python>=1.4
+tzdata          # Windows 没有系统时区数据库，需要这个
+pypinyin        # 出生地打错字时按读音提示（例：古今 → 古晋）；没装也能用，只是提示少一些

@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>生辰资料表</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&family=Noto+Serif+SC:wght@700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday: a client filling in birth details on a phone, calm and trustworthy
+   IDEA the red 生辰帖 (birth-date card) handed to a fortune teller
+   PICTURE the live 生辰帖 card that writes itself as the form is filled
+   COLOUR red band #a8202b, white form ground, ink #1c1917, gold #b8892c for the card frame
+   TYPE Noto Serif SC 700 for the title and card, Noto Sans SC for everything else
+   LAYOUT laptop: form left, live card right (sticky); phone: title, card, form, send bar */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#141110);--ink:light-dark(#1c1917,#f3eee8);--mute:light-dark(#6b625b,#b3a99f);--red:light-dark(#a8202b,#7d1820);--red-ink:#fff;--gold:light-dark(#b8892c,#d4a849);--line:light-dark(#ddd6cf,#3a332e);--panel:light-dark(#faf7f4,#1d1917);--bad:light-dark(#b42318,#ff8a7a);--ok:light-dark(#1f7a4d,#6fd3a0)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;overflow-x:clip}
+.top{background:var(--red);color:var(--red-ink);padding:28px max(5vw,16px) 26px}
+.top>div{max-width:1180px;margin:0 auto}
+.top h1{font:700 clamp(30px,5vw,44px)/1.05 "Noto Serif SC",serif;letter-spacing:-.02em;margin:0 0 8px}
+.top p{margin:0;max-width:62ch;opacity:.92}
+.wrap{max-width:1180px;margin:0 auto;padding:28px max(5vw,16px) 120px;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:40px;align-items:start}
+form{display:grid;gap:26px}
+fieldset{border:0;margin:0;padding:0;display:grid;gap:10px}
+legend{font-weight:700;font-size:18px;margin-bottom:6px;padding:0}
+label.f{display:grid;gap:6px;font-weight:500}
+.hint{color:var(--mute);font-size:14px;font-weight:400}
+input[type=text],input[type=number],input[type=date],input[type=time],select,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:10px;min-height:48px;padding:10px 12px;width:100%}
+textarea{min-height:88px;resize:vertical}
+input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible,.chip input:focus-visible+span{outline:3px solid var(--gold);outline-offset:2px}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(11em,1fr));gap:12px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{position:relative}
+.chip input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.chip span{display:inline-flex;align-items:center;min-height:44px;padding:8px 16px;border:1.5px solid var(--line);border-radius:999px;cursor:pointer;user-select:none}
+.chip input:checked+span{background:var(--red);border-color:var(--red);color:#fff}
+.check{display:flex;gap:10px;align-items:center;min-height:44px;cursor:pointer}
+.check input{width:22px;height:22px;accent-color:var(--red)}
+.err{color:var(--bad);font-size:14px;min-height:0}
+.err:empty{display:none}
+.side{position:sticky;top:20px;display:grid;gap:16px}
+.card{background:var(--red);color:#fff;border-radius:6px;padding:10px}
+.card .in{border:1.5px solid var(--gold);border-radius:3px;padding:22px 22px 18px;display:grid;gap:14px}
+.card h2{font:700 26px/1.1 "Noto Serif SC",serif;margin:0;text-align:center;letter-spacing:.3em}
+.card dl{display:grid;grid-template-columns:auto 1fr;gap:8px 14px;margin:0}
+.card dt{opacity:.8;white-space:nowrap}
+.card dd{margin:0;font-weight:500}
+.card dd.empty{opacity:.55;font-weight:400}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+button,.btn{font:inherit;font-weight:700;min-height:50px;border-radius:12px;border:0;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;text-decoration:none;padding:0 14px}
+.primary{background:#1f8f55;color:#fff}
+.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
+.status{font-size:14px;color:var(--ok);min-height:1.4em}
+.status.bad{color:var(--bad)}
+.note{font-size:13px;color:var(--mute)}
+.hide{display:none!important}
+@media(max-width:820px){.wrap{grid-template-columns:minmax(0,1fr);gap:28px}.side{position:static}.side::before{content:"请核对资料，再发送";font-weight:700;font-size:18px}}
+@media(prefers-reduced-motion:no-preference){.card dd{transition:opacity .25s}}
+</style>
+</head>
+<body>
+<header class="top"><div>
+  <h1>生辰资料表</h1>
+  <p>请照实填写出生资料。出生地点从选单里选，不用自己打字。填好后按“用 WhatsApp 发送”，把资料传给刘老师。</p>
+</div></header>
+
+<main class="wrap">
+<form id="f" novalidate>
+  <fieldset>
+    <legend>基本资料</legend>
+    <label class="f">称呼<input type="text" id="name" autocomplete="name" placeholder="例：陈小姐"></label>
+    <div>
+      <div style="font-weight:500;margin-bottom:6px">性别</div>
+      <div class="chips" role="radiogroup">
+        <label class="chip"><input type="radio" name="sex" value="男"><span>男</span></label>
+        <label class="chip"><input type="radio" name="sex" value="女"><span>女</span></label>
+      </div>
+      <div class="err" id="e-sex"></div>
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend>出生日期与时间</legend>
+    <div class="chips" role="radiogroup" aria-label="日历">
+      <label class="chip"><input type="radio" name="cal" value="solar" checked><span>公历（阳历）生日</span></label>
+      <label class="chip"><input type="radio" name="cal" value="lunar"><span>农历（阴历）生日</span></label>
+    </div>
+    <label class="f" id="solar-w">出生日期（公历）<input type="date" id="date" min="1900-01-01"></label>
+    <div id="lunar-w" class="hide" style="display:grid;gap:10px">
+      <div class="row">
+        <label class="f">农历年<input type="number" id="ly" inputmode="numeric" min="1900" placeholder="例：1987"></label>
+        <label class="f">月<select id="lm"></select></label>
+        <label class="f">日<select id="ld"></select></label>
+      </div>
+      <label class="check hide" id="leap-w"><input type="checkbox" id="lleap"> <span id="leap-t">是闰月</span></label>
+      <div class="hint" id="lconv"></div>
+    </div>
+    <label class="f">出生时间（24 小时制）<input type="time" id="time"></label>
+    <div class="err" id="e-date"></div>
+    <div id="src-w">
+      <div style="font-weight:500;margin-bottom:6px">出生时间是怎么知道的？</div>
+      <div class="chips" role="radiogroup">
+        <label class="chip"><input type="radio" name="src" value="出生证明／医院纪录"><span>出生证明／医院纪录</span></label>
+        <label class="chip"><input type="radio" name="src" value="家人记得"><span>家人记得</span></label>
+        <label class="chip"><input type="radio" name="src" value="不太确定"><span>不太确定</span></label>
+      </div>
+      <div class="err" id="e-src"></div>
+    </div>
+    <label class="check"><input type="checkbox" id="notime"> 完全不清楚出生时间</label>
+    <label class="f hide" id="rough-w">大约什么时候出生？<span class="hint">不确定就选“完全不知道”</span>
+      <select id="rough">
+        <option value="完全不知道">完全不知道</option>
+        <option value="凌晨（0–6 点）">凌晨（0–6 点）</option>
+        <option value="上午（6–12 点）">上午（6–12 点）</option>
+        <option value="下午（12–18 点）">下午（12–18 点）</option>
+        <option value="晚上（18–24 点）">晚上（18–24 点）</option>
+      </select>
+    </label>
+  </fieldset>
+
+  <fieldset>
+    <legend>出生地点</legend>
+    <div class="chips" role="radiogroup">
+      <label class="chip"><input type="radio" name="where" value="my" checked><span>马来西亚／新加坡</span></label>
+      <label class="chip"><input type="radio" name="where" value="other"><span>其他国家</span></label>
+    </div>
+    <div class="row" id="my-w">
+      <label class="f">州属<select id="state"><option value="">请选择州属</option></select></label>
+      <label class="f">城市／城镇<select id="city" disabled><option value="">先选州属</option></select></label>
+    </div>
+    <p class="hint" id="near">出生的城镇不在选单里？请选离它最近的城市。</p>
+    <label class="f hide" id="other-w">国家和城市<input type="text" id="other" placeholder="例：中国 广州"></label>
+    <div class="err" id="e-place"></div>
+  </fieldset>
+
+  <fieldset>
+    <legend>想问哪方面</legend>
+    <div class="chips" id="topics"></div>
+    <label class="f">其他想问的<textarea id="q" placeholder="例：明年适合换工作吗？"></textarea></label>
+  </fieldset>
+</form>
+
+<aside class="side" aria-live="polite">
+  <div class="card"><div class="in">
+    <h2>生辰帖</h2>
+    <dl id="card"></dl>
+  </div></div>
+  <div class="actions">
+    <a class="btn primary" id="wa" href="#" target="_blank" rel="noopener">用 WhatsApp 发送</a>
+    <button type="button" class="ghost" id="copy">复制资料</button>
+  </div>
+  <div class="status" id="status"></div>
+  <p class="note">资料只在你的手机或电脑上整理，这个网页不会上传或保存任何资料。</p>
+</aside>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/lunar-javascript@1.7.8/lunar.js"></script>
+<script>
+{
+const PLACES = [{"state":"吉隆坡","state_en":"Kuala Lumpur","cities":[{"zh":"吉隆坡","en":"Kuala Lumpur","lon":101.69},{"zh":"布城","en":"Putrajaya","lon":101.69}]},{"state":"雪兰莪","state_en":"Selangor","cities":[{"zh":"八打灵再也","en":"Petaling Jaya","lon":101.61},{"zh":"梳邦再也","en":"Subang Jaya","lon":101.58},{"zh":"莎阿南","en":"Shah Alam","lon":101.52},{"zh":"巴生","en":"Klang","lon":101.45},{"zh":"加影","en":"Kajang","lon":101.79},{"zh":"万挠","en":"Rawang","lon":101.58},{"zh":"瓜拉雪兰莪","en":"Kuala Selangor","lon":101.25}]},{"state":"槟城","state_en":"Penang","cities":[{"zh":"槟城（乔治市）","en":"George Town","lon":100.33,"alias":["槟城","乔治市","Penang"]},{"zh":"北海","en":"Butterworth","lon":100.36},{"zh":"大山脚","en":"Bukit Mertajam","lon":100.46}]},{"state":"霹雳","state_en":"Perak","cities":[{"zh":"怡保","en":"Ipoh","lon":101.08},{"zh":"太平","en":"Taiping","lon":100.74},{"zh":"金宝","en":"Kampar","lon":101.15},{"zh":"安顺","en":"Teluk Intan","lon":101.02},{"zh":"江沙","en":"Kuala Kangsar","lon":100.93},{"zh":"实兆远","en":"Sitiawan","lon":100.7}]},{"state":"吉打","state_en":"Kedah","cities":[{"zh":"亚罗士打","en":"Alor Setar","lon":100.37},{"zh":"双溪大年","en":"Sungai Petani","lon":100.49},{"zh":"居林","en":"Kulim","lon":100.56},{"zh":"浮罗交怡","en":"Langkawi","lon":99.84}]},{"state":"玻璃市","state_en":"Perlis","cities":[{"zh":"加央","en":"Kangar","lon":100.2}]},{"state":"森美兰","state_en":"Negeri Sembilan","cities":[{"zh":"芙蓉","en":"Seremban","lon":101.94},{"zh":"波德申","en":"Port Dickson","lon":101.8}]},{"state":"马六甲","state_en":"Melaka","cities":[{"zh":"马六甲","en":"Melaka","lon":102.25,"alias":["Malacca"]}]},{"state":"柔佛","state_en":"Johor","cities":[{"zh":"新山","en":"Johor Bahru","lon":103.76},{"zh":"峇株巴辖","en":"Batu Pahat","lon":102.93},{"zh":"麻坡","en":"Muar","lon":102.57},{"zh":"居銮","en":"Kluang","lon":103.32,"alias":["居峦"]},{"zh":"昔加末","en":"Segamat","lon":102.82},{"zh":"笨珍","en":"Pontian","lon":103.39},{"zh":"哥打丁宜","en":"Kota Tinggi","lon":103.9}]},{"state":"彭亨","state_en":"Pahang","cities":[{"zh":"关丹","en":"Kuantan","lon":103.33},{"zh":"文冬","en":"Bentong","lon":101.91},{"zh":"劳勿","en":"Raub","lon":101.86},{"zh":"淡马鲁","en":"Temerloh","lon":102.42},{"zh":"金马仑","en":"Cameron Highlands","lon":101.38}]},{"state":"登嘉楼","state_en":"Terengganu","cities":[{"zh":"瓜拉登嘉楼","en":"Kuala Terengganu","lon":103.14},{"zh":"甘马挽","en":"Kemaman","lon":103.42}]},{"state":"吉兰丹","state_en":"Kelantan","cities":[{"zh":"哥打巴鲁","en":"Kota Bharu","lon":102.24}]},{"state":"砂拉越","state_en":"Sarawak","cities":[{"zh":"古晋","en":"Kuching","lon":110.34},{"zh":"诗巫","en":"Sibu","lon":111.82},{"zh":"美里","en":"Miri","lon":113.99},{"zh":"民都鲁","en":"Bintulu","lon":113.03},{"zh":"泗里奎","en":"Sarikei","lon":111.52},{"zh":"斯里阿曼","en":"Sri Aman","lon":111.46}]},{"state":"沙巴","state_en":"Sabah","cities":[{"zh":"亚庇","en":"Kota Kinabalu","lon":116.07},{"zh":"山打根","en":"Sandakan","lon":118.07},{"zh":"斗湖","en":"Tawau","lon":117.89},{"zh":"拿笃","en":"Lahad Datu","lon":118.33},{"zh":"根地咬","en":"Keningau","lon":116.16},{"zh":"古达","en":"Kudat","lon":116.84}]},{"state":"纳闽","state_en":"Labuan","cities":[{"zh":"纳闽","en":"Labuan","lon":115.24}]},{"state":"新加坡","state_en":"Singapore","cities":[{"zh":"新加坡","en":"Singapore","lon":103.82}]}];
+const WHATSAPP = ""; // 老师的 WhatsApp 号码，例 "60123456789"；留空则发送时自己选联系人
+const TOPICS = ["事业", "财运", "感情婚姻", "健康", "家庭", "2027 年运程"];
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+$("state").innerHTML += PLACES.map((s, i) => `<option value="${i}">${esc(s.state)} ${esc(s.state_en)}</option>`).join("");
+$("topics").innerHTML = TOPICS.map(t => `<label class="chip"><input type="checkbox" name="topic" value="${esc(t)}"><span>${esc(t)}</span></label>`).join("");
+const today = new Date();
+$("date").max = today.toISOString().slice(0, 10);
+
+// ---- 农历 ----
+const LMN = ["正", "二", "三", "四", "五", "六", "七", "八", "九", "十", "冬", "腊"];
+const LDN = d => d === 10 ? "初十" : d === 20 ? "二十" : d === 30 ? "三十" : ["初", "十", "廿"][Math.floor((d - 1) / 10)] + "一二三四五六七八九十"[(d - 1) % 10];
+const hasLunar = typeof Lunar !== "undefined";
+$("lm").innerHTML = LMN.map((n, i) => `<option value="${i + 1}">${n}月</option>`).join("");
+function fillLunarDays() {
+  const y = +$("ly").value, m = +$("lm").value;
+  let leapM = 0, n = 30;
+  try {
+    if (hasLunar && y >= 1900 && y <= today.getFullYear()) {
+      leapM = LunarYear.fromYear(y).getLeapMonth();
+      n = LunarMonth.fromYm(y, (leapM === m && $("lleap").checked) ? -m : m).getDayCount();
+    }
+  } catch (e) { n = 30; }
+  $("leap-w").classList.toggle("hide", leapM !== m);
+  if (leapM !== m) $("lleap").checked = false;
+  $("leap-t").textContent = `是闰${LMN[m - 1]}月`;
+  const keep = +$("ld").value || 1;
+  $("ld").innerHTML = Array.from({ length: n }, (_, i) => `<option value="${i + 1}">${LDN(i + 1)}</option>`).join("");
+  $("ld").value = String(Math.min(keep, n));
+}
+// 农历 → 公历，失败返回 null
+function lunarToSolar(y, m, d, leap) {
+  if (!hasLunar || !(y >= 1900 && y <= today.getFullYear())) return null;
+  try {
+    const s = Lunar.fromYmd(y, leap ? -m : m, d).getSolar();
+    return `${s.getYear()}-${String(s.getMonth()).padStart(2, "0")}-${String(s.getDay()).padStart(2, "0")}`;
+  } catch (e) { return null; }
+}
+
+function fillCities() {
+  const s = PLACES[$("state").value];
+  $("city").disabled = !s;
+  $("city").innerHTML = s ? `<option value="">请选择城市</option>` + s.cities.map((c, i) => `<option value="${i}">${esc(c.zh)}（${esc(c.en)}）</option>`).join("") : `<option value="">先选州属</option>`;
+}
+
+function read() {
+  const where = document.querySelector("input[name=where]:checked").value;
+  const cal = document.querySelector("input[name=cal]:checked").value;
+  const ly = +$("ly").value, lm = +$("lm").value, ld = +$("ld").value, leap = $("lleap").checked;
+  const lunarDate = cal === "lunar" && $("ly").value ? lunarToSolar(ly, lm, ld, leap) : null;
+  const lunarText = cal === "lunar" && $("ly").value ? `农历 ${ly} 年${leap ? "闰" : ""}${LMN[lm - 1]}月${LDN(ld)}` : "";
+  const s = PLACES[$("state").value];
+  const c = s && s.cities[$("city").value];
+  return {
+    name: $("name").value.trim(),
+    sex: (document.querySelector("input[name=sex]:checked") || {}).value || "",
+    cal, lunarText, lunarFilled: cal === "lunar" && !!$("ly").value,
+    date: cal === "lunar" ? (lunarDate || "") : $("date").value,
+    time: $("time").value, notime: $("notime").checked, rough: $("rough").value,
+    src: (document.querySelector("input[name=src]:checked") || {}).value || "",
+    where, state: s ? s.state : "", city: c || null, other: $("other").value.trim(),
+    topics: [...document.querySelectorAll("input[name=topic]:checked")].map(x => x.value),
+    q: $("q").value.trim()
+  };
+}
+
+function errors(d) {
+  const e = {};
+  if (!d.sex) e.sex = "请选择性别。";
+  if (d.cal === "lunar" && !hasLunar) e.date = "农历换算暂时用不了，请改填公历生日，或稍后再试。";
+  else if (d.cal === "lunar" && d.lunarFilled && !d.date) e.date = "这个农历日期不对，请再检查年份和月份。";
+  else if (!d.date) e.date = "请填出生日期。";
+  else if (d.date < "1900-01-01" || d.date > $("date").max) e.date = "出生日期不对，请再检查。";
+  else if (!d.notime && !d.time) e.date = "请填出生时间；不清楚的话，勾选“不清楚出生时间”。";
+  if (!d.notime && !d.src) e.src = "请选出生时间是怎么知道的。";
+  if (d.where === "my" && !d.city) e.place = "请选择州属和城市。";
+  if (d.where === "other" && !d.other) e.place = "请填国家和城市。";
+  return e;
+}
+
+const placeText = d => d.where === "my" ? (d.city ? (d.city.zh.startsWith(d.state) ? d.city.zh : `${d.state} ${d.city.zh}`) : "") : d.other;
+const timeText = d => d.notime ? `不清楚（${d.rough}）` : d.time + (d.src ? `（${d.src}）` : "");
+const dateText = d => d.cal === "lunar" ? (d.lunarText ? `${d.lunarText}${d.date ? `（即公历 ${d.date}）` : ""}` : "") : d.date;
+
+function message(d) {
+  return [
+    "【生辰资料】",
+    `称呼：${d.name || "（未填）"}`,
+    `性别：${d.sex}`,
+    d.cal === "lunar" ? `出生日期：${dateText(d)}` : `出生日期（公历）：${d.date}`,
+    `出生时间：${timeText(d)}`,
+    `出生地点：${placeText(d)}`,
+    `想问：${d.topics.join("、") || "（未选）"}`,
+    d.q ? `其他问题：${d.q}` : ""
+  ].filter(Boolean).join("\n");
+}
+
+// 资料码：像预约编号，老师用 python -m mingli code <资料码> 直接排盘
+function refCode(d) {
+  if (d.notime || !d.date || !d.time || !d.sex || d.where !== "my" || !d.city) return "";
+  return `${d.date.replace(/-/g, "")}-${d.time.replace(":", "")}-${d.sex === "男" ? "M" : "F"}-${d.city.en.replace(/ /g, "")}`;
+}
+
+function render(showErrors) {
+  const d = read();
+  $("rough-w").classList.toggle("hide", !d.notime);
+  $("src-w").classList.toggle("hide", d.notime);
+  $("solar-w").classList.toggle("hide", d.cal === "lunar");
+  $("lunar-w").classList.toggle("hide", d.cal !== "lunar");
+  $("lconv").textContent = d.cal !== "lunar" ? "" : !hasLunar ? "农历换算暂时用不了，请改填公历生日。"
+    : d.date ? `对应公历：${d.date}，请核对是否正确。` : (d.lunarFilled ? "这个农历日期不存在，请再检查。" : "");
+  $("time").disabled = d.notime;
+  $("my-w").classList.toggle("hide", d.where !== "my");
+  $("near").classList.toggle("hide", d.where !== "my");
+  $("other-w").classList.toggle("hide", d.where === "my");
+  const rows = [["称呼", d.name], ["性别", d.sex], ["出生日期", dateText(d)], ["出生时间", d.date || d.time || d.notime ? timeText(d) : ""],
+    ["出生地点", placeText(d)], ["想问", d.topics.join("、")]];
+  $("card").innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd class="${v ? "" : "empty"}">${v ? esc(v) : "未填"}</dd>`).join("");
+  const e = errors(d);
+  for (const k of ["sex", "date", "src", "place"]) $("e-" + k).textContent = showErrors ? (e[k] || "") : "";
+  const code = refCode(d);
+  const text = message(d) + (code ? `\n资料码：${code}` : "");
+  $("wa").href = `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(text)}`;
+  return { ok: !Object.keys(e).length, text };
+}
+
+$("state").addEventListener("change", () => { fillCities(); render(false); });
+for (const id of ["ly", "lm", "lleap"]) $(id).addEventListener("change", () => { fillLunarDays(); render(false); });
+$("ly").addEventListener("input", () => { fillLunarDays(); render(false); });
+$("f").addEventListener("input", () => { $("status").textContent = ""; render(false); });
+$("f").addEventListener("change", () => render(false));
+$("f").addEventListener("submit", ev => ev.preventDefault());
+
+$("wa").addEventListener("click", ev => {
+  const r = render(true);
+  if (!r.ok) { ev.preventDefault(); $("status").className = "status bad"; $("status").textContent = "还有资料没填好，请看表格里的红字。"; }
+  else { $("status").className = "status"; $("status").textContent = "正在打开 WhatsApp……"; }
+});
+
+$("copy").addEventListener("click", async () => {
+  const r = render(true);
+  if (!r.ok) { $("status").className = "status bad"; $("status").textContent = "还有资料没填好，请看表格里的红字。"; return; }
+  try { await navigator.clipboard.writeText(r.text); $("status").className = "status"; $("status").textContent = "已复制，可以贴到 WhatsApp、微信或电邮。"; }
+  catch { $("status").className = "status bad"; $("status").textContent = "这个浏览器不让复制，请改用“用 WhatsApp 发送”。"; }
+});
+
+fillCities();
+fillLunarDays();
+render(false);
+}
+</script>
+</body>
+</html>

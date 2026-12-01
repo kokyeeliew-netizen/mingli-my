@@ -1,0 +1,10 @@
+node_modules/
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+# 绝对不要把书本 PDF、OCR 文字放进来
+*.pdf
+OCR*/
+# 填了自己 WhatsApp 号码的资料表，不公开
+web/intake.personal.html
