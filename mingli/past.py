@@ -19,6 +19,12 @@ GAN_CHONG = {frozenset(p) for p in ["甲庚", "乙辛", "丙壬", "丁癸"]}
 PALACE = ["年柱（长辈、家族、外在环境）", "月柱（父母兄弟、工作环境）",
           "日支（配偶、自己、住所）", "时柱（子女、下属、计划）"]
 PALACE_SHORT = ["年柱", "月柱", "日支", "时柱"]
+# 十神 → 容易对应的生活事件（挑客户记得住的大类）
+SS_HINT = {"正印": "读书、考证、长辈、文件", "偏印": "进修、宗教玄学、长辈、想法多",
+           "比肩": "朋友同事、竞争、合作", "劫财": "破财、被分钱、借钱合伙",
+           "食神": "表现、创意、吃喝玩乐", "伤官": "口舌是非、想转变、才艺",
+           "正财": "正职收入、（男命）伴侣", "偏财": "外快、投资、意外开销、父亲",
+           "正官": "工作职位、上司、规矩、（女命）伴侣", "七杀": "压力、竞争、突发事、（女命）伴侣"}
 
 
 def zhi_rel(a, b):
@@ -153,6 +159,6 @@ def report(pillars, dayun, birth_year, today=None):
     lines.append(f"二、过去 12 个月逐月（按节气分月；初步喜忌：{'身强' if strong else '身弱'}，"
                  f"喜{''.join(sorted(xi, key='木火土金水'.index))}，需人工复核）")
     for start, jie, ygz, mgz, ss, mark, hits in ms:
-        lines.append(f"  {start} 起（{jie}）{ygz}年 {mgz}月：天干{ss}，干支{mark}；"
+        lines.append(f"  {start} 起（{jie}）{ygz}年 {mgz}月：天干{ss}（{SS_HINT[ss]}），干支{mark}；"
                      f"{'、'.join(hits) if hits else '与原局无冲合刑害'}")
     return "\n".join(lines)
