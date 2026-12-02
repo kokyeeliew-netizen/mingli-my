@@ -8,7 +8,7 @@
   python -m mingli qimen ju 阳 3 庚午 [甲子]
   python -m mingli cities
   python -m mingli ask                     # 问答模式：一步一步问，出生地从列表里选
-  python -m mingli code 19870305-0100-M-KualaLumpur [--ziwei] [--clock]   # 用客户资料表的"资料码"排盘
+  python -m mingli code 19870305-0100-M-KualaLumpur [--ziwei] [--clock] [--past]   # 用客户资料表的"资料码"排盘
   python -m mingli desk [资料码] [y]       # 桌面用：问资料码 → 八字+紫微存成 txt 并打开（Windows 双击 排盘.bat）
 """
 import argparse
@@ -127,7 +127,7 @@ def desk(code=None, clock=None, outdir="客户资料", ask=input):
     out = []
     for title, ln, z in parts:
         out.append(f"===== {title} =====")
-        out.append(bazi.run(y, m, d, h, mi, sex, ln, z))
+        out.append(bazi.run(y, m, d, h, mi, sex, ln, z, past=True))
         try:
             out.append("\n" + _ziwei(y, m, d, h, mi, sex, ln, z, capture=True))
         except (ValueError, OSError, subprocess.CalledProcessError) as e:
@@ -177,6 +177,7 @@ def _main(argv=None):
     cd.add_argument("code")
     cd.add_argument("--ziwei", action="store_true", help="同时排紫微斗数")
     cd.add_argument("--clock", action="store_true", help="照钟表时间排（不做真太阳时校正），用来跟真太阳时的盘对照定盘")
+    cd.add_argument("--past", action="store_true", help="加上过去印证资料：人生大事年份、过去 12 个月逐月引动")
     a = ap.parse_args(argv)
     if getattr(a, "sex", None) in ("M", "F"):
         a.sex = "男" if a.sex == "M" else "女"
@@ -195,7 +196,7 @@ def _main(argv=None):
         y, m, d, h, mi, sex, lon, tz = parse_code(a.code)
         if a.clock:
             lon, tz = None, None
-        print(bazi.run(y, m, d, h, mi, sex, lon, tz))
+        print(bazi.run(y, m, d, h, mi, sex, lon, tz, past=a.past))
         if a.ziwei:
             print()
             print(_ziwei(y, m, d, h, mi, sex, lon, tz, capture=True))

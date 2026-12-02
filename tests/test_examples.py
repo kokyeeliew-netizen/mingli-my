@@ -240,3 +240,20 @@ def test_desk_writes_file(tmp_path):
     path = desk(None, "y", str(tmp_path), ask=lambda _: next(answers))
     txt = open(path, encoding="utf-8-sig").read()
     assert "壬子" in txt and "照钟表时间" in txt and "癸丑  癸丑" in txt
+
+
+# ---------- 过去印证 ----------
+def test_past_life_events_and_months():
+    """1987-3-5 子时：2016 年换己亥运且天克地冲月柱（本人确实 30 岁左右换工作）；过去 12 个月逐月不重复"""
+    from mingli import past
+    from lunar_python import Solar
+    ts = datetime.datetime(1987, 3, 4, 23, 34)
+    p = bazi.pillars_at(ts)
+    ec = bazi.eight_char(ts)
+    ev = past.life_events(p, ec.getYun(1).getDaYun(), 1987, 2026)
+    row = next(r for r in ev if r[1] == 2016)
+    assert any("换大运" in h for h in row[5]) and "天克地冲月柱" in row[5]
+    ms, xi, strong = past.last_12_months(p, datetime.date(2026, 12, 2))
+    assert len(ms) == 12 and len({m[3] for m in ms}) == 12
+    assert ms[-1][3] == "己亥" and ms[-1][0] == "2026-11-07"
+    assert past.zhi_rel("子", "午") == ["冲"] and "刑" in past.zhi_rel("子", "卯")

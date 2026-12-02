@@ -156,8 +156,8 @@ def pillars_at(ts):
     return [ec.getYear(), ec.getMonth(), ec.getDay(), ec.getTime()]
 
 
-def run(y, mo, d, h, mi, sex="男", lon=KL_LON, tz=None, this_year=None):
-    """完整八字报告（文字）。lon=None 不做真太阳时校正。"""
+def run(y, mo, d, h, mi, sex="男", lon=KL_LON, tz=None, this_year=None, past=False, today=None):
+    """完整八字报告（文字）。lon=None 不做真太阳时校正。past=True 加上过去印证资料。"""
     clock = datetime.datetime(y, mo, d, h, mi)
     ts, corr, off = true_solar(clock, lon, tz)
     lun = Solar.fromYmdHms(ts.year, ts.month, ts.day, ts.hour, ts.minute, 0).getLunar()
@@ -203,4 +203,7 @@ def run(y, mo, d, h, mi, sex="男", lon=KL_LON, tz=None, this_year=None):
     dy = [f"{x.getStartAge()}岁({x.getStartYear()}) {x.getGanZhi()}" for x in yun.getDaYun()[1:9]]
     out.append("大运：" + " | ".join(dy))
     out.append(numerology.render(y, mo, d, this_year or datetime.date.today().year))
+    if past:
+        from . import past as past_mod
+        out.append(past_mod.report(pillars, yun.getDaYun(), y, today))
     return "\n".join(out)
