@@ -6,6 +6,13 @@
   python -m mingli meihua num 7 5
   python -m mingli qimen 2027 3 15 10 30
   python -m mingli qimen ju 阳 3 庚午 [甲子]
+  python -m mingli liuren 2026 12 7 9 30 [命=卯 性别=男 岁=40]   # 大六壬（按钟表时间起课）
+  python -m mingli liuren ke 庚辰 寅 辰 [月支]                    # 大六壬：直接给日干支、月将、占时
+  python -m mingli xuankong 9 向=184                               # 玄空飞星：运 + 大门朝向罗盘度数（自动下卦／替卦）
+  python -m mingli xuankong 9 子 [替]                              # 玄空飞星：运 + 坐山
+  python -m mingli bazhai 子 1987 男                               # 八宅：坐山 + 出生年、性别 → 命卦、四吉方
+  python -m mingli check 甲午 戊辰 丙午 己卯                       # 检查别人给的四柱有没有写错
+  python -m mingli version
   python -m mingli cities
   python -m mingli ask                     # 问答模式：一步一步问，出生地从列表里选
   python -m mingli code 19870305-0100-M-KualaLumpur [--ziwei] [--clock] [--past]   # 用客户资料表的"资料码"排盘
@@ -17,7 +24,7 @@ import shutil
 import subprocess
 import sys
 
-from . import bazi, meihua, qimen
+from . import __version__, bazi, bazhai, liuren, meihua, qimen, xuankong
 import datetime
 
 from .mytime import PLACES, parse_place, resolve_place
@@ -146,11 +153,75 @@ def desk(code=None, clock=None, outdir="客户资料", ask=input):
     return path
 
 
+GZ60 = {bazi.GAN[i % 10] + bazi.ZHI[i % 12] for i in range(60)}
+SHAN24 = "壬子癸丑艮寅甲卯乙辰巽巳丙午丁未坤申庚酉辛戌乾亥"
+
+
+def _check_liuren(args):
+    pos = [x for x in args if "=" not in x]
+    for x in args:
+        if "=" in x:
+            k, v = x.split("=", 1)
+            if k not in ("命", "性别", "岁"):
+                raise ValueError(f"认不出「{x}」，只能加 命=地支、性别=男/女、岁=虚岁")
+            if k == "命" and v not in bazi.ZHI:
+                raise ValueError(f"命= 要写出生年的地支（子丑寅卯……），不是「{v}」")
+            if k == "性别" and v not in ("男", "女"):
+                raise ValueError("性别= 只能写 男 或 女")
+            if k == "岁" and not (v.isdigit() and 1 <= int(v) <= 120):
+                raise ValueError("岁= 要写 1 到 120 的虚岁")
+    if pos and pos[0] == "ke":
+        if len(pos) not in (4, 5):
+            raise ValueError("格式：liuren ke 日干支 月将 占时 [月支]，例：liuren ke 庚辰 寅 辰")
+        if pos[1] not in GZ60:
+            raise ValueError(f"「{pos[1]}」不是六十甲子里的日干支")
+        for v in pos[2:]:
+            if v not in bazi.ZHI:
+                raise ValueError(f"月将、占时、月支都要写地支，「{v}」不对")
+        return args
+    if len(pos) != 5 or not all(v.isdigit() for v in pos):
+        raise ValueError("格式：liuren 年 月 日 时 分，例：liuren 2026 12 7 9 30")
+    try:
+        datetime.datetime(*map(int, pos))
+    except ValueError:
+        raise ValueError(f"日期时间不存在：{' '.join(pos)}") from None
+    return args
+
+
+def _check_xuankong(args):
+    if len(args) < 2 or not args[0].isdigit() or not 1 <= int(args[0]) <= 9:
+        raise ValueError("格式：xuankong 运(1-9) 向=度数，或 xuankong 运 坐山 [替]；例：xuankong 9 向=184")
+    if args[1].startswith("向="):
+        try:
+            d = float(args[1][2:])
+        except ValueError:
+            raise ValueError(f"向= 后面要写度数数字，例 向=184，不是「{args[1][2:]}」") from None
+        if not 0 <= d < 360:
+            raise ValueError("向的度数要在 0 到 360 之间")
+    elif args[1] not in SHAN24:
+        raise ValueError(f"「{args[1]}」不是二十四山（{SHAN24}）")
+    if len(args) > 2 and args[2] != "替":
+        raise ValueError("坐山后面只能加「替」")
+    return args
+
+
+def _check_bazhai(args):
+    if not args or args[0] not in SHAN24:
+        raise ValueError(f"格式：bazhai 坐山 [出生年 性别]，坐山要是二十四山之一（{SHAN24}）")
+    if len(args) == 2:
+        raise ValueError("出生年后面要写性别：bazhai 子 1987 男")
+    if len(args) >= 3 and (not args[1].isdigit() or args[2] not in ("男", "女")):
+        raise ValueError("出生年要写数字，性别写 男 或 女：bazhai 子 1987 男")
+    return args
+
+
 def main(argv=None):
     try:
         _main(argv)
     except (ValueError, TypeError) as e:
         sys.exit(f"输入有误：{e}")
+    except Exception as e:                          # 底层历法库的错误（例如月份不对），不要显示一大串
+        sys.exit(f"输入有误或程序出错：{e}")
     except (KeyboardInterrupt, EOFError):
         sys.exit("\n已取消。")
 
@@ -167,6 +238,14 @@ def _main(argv=None):
     mh.add_argument("nums", type=int, nargs="+")
     qm = sub.add_parser("qimen", help="时家奇门")
     qm.add_argument("args", nargs="+")
+    for name, hp in (("liuren", "大六壬起课（年 月 日 时 分，或 ke 日干支 月将 占时）"),
+                     ("xuankong", "玄空飞星宅盘（运 向=度数，或 运 坐山 [替]）"),
+                     ("bazhai", "八宅：坐山 [出生年 性别]")):
+        x = sub.add_parser(name, help=hp + ("（出生年以立春为界：1–2 月初出生要用前一年）" if name == "bazhai" else ""))
+        x.add_argument("args", nargs="+")
+    ck = sub.add_parser("check", help="检查四柱是否自相矛盾（五虎遁、五鼠遁）")
+    ck.add_argument("pillars", nargs=4)
+    sub.add_parser("version", help="显示程序版本")
     sub.add_parser("cities", help="列出内建城市经度")
     sub.add_parser("ask", help="问答模式：出生地从列表选，不用自己打")
     dk = sub.add_parser("desk", help="桌面用：资料码 → 八字+紫微 txt 并打开")
@@ -207,6 +286,18 @@ def _main(argv=None):
             print(qimen.by_ju(*a.args[1:5]))
         else:
             print(qimen.by_time(*map(int, a.args)))
+    elif a.cmd == "liuren":
+        liuren.main(_check_liuren(a.args))
+    elif a.cmd == "xuankong":
+        xuankong.main(_check_xuankong(a.args))
+    elif a.cmd == "bazhai":
+        bazhai.main(_check_bazhai(a.args))
+    elif a.cmd == "check":
+        errs = bazi.check_pillars(*a.pillars)
+        print("、".join(a.pillars) + "：" + ("没有发现矛盾" if not errs else "有问题 → " + "；".join(errs)))
+    elif a.cmd == "version":
+        from . import __date__
+        print(f"mingli-my {__version__}（{__date__}）")
     elif a.cmd == "cities":
         for st in PLACES:
             print(f"【{st['state']} {st['state_en']}】")

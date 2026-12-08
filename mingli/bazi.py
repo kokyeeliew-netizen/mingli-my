@@ -156,6 +156,142 @@ def pillars_at(ts):
     return [ec.getYear(), ec.getMonth(), ec.getDay(), ec.getTime()]
 
 
+# ---------------- 旺衰三档、从格判断、取用方法提示（李洪成讲义、徐乐吾《子平粹言》） ----------------
+def wx_weights(pillars):
+    """各五行的字数：天干 1；地支按藏干比例分（辰戌丑未杂气本气只算六成，余气分其余）"""
+    w = {k: 0.0 for k in "木火土金水"}
+    for p in pillars:
+        w[GAN_WX[p[0]]] += 1
+        z = p[1]
+        cg = CANG[z]
+        ratios = [0.6, 0.2, 0.2] if z in "辰戌丑未" else _zhi_ratio(z)
+        for r, c in zip(ratios, cg):
+            w[GAN_WX[c]] += r
+    return w
+
+
+def wx_level(x):
+    """李洪成：8 个字分给五行平均 1.6 个，大约两个字算中和"""
+    if x < 0.8:
+        return "很弱"
+    if x < 1.3:
+        return "偏弱"
+    if x <= 2.7:
+        return "中和"
+    if x <= 4.0:
+        return "偏旺"
+    return "太旺·成势"
+
+
+def has_root(pillars):
+    """日主在地支有没有根（任何一支藏有同五行的天干，比劫或禄刃）"""
+    me = GAN_WX[pillars[2][0]]
+    return [("年月日时")[i] + "支" + p[1] for i, p in enumerate(pillars) if any(GAN_WX[c] == me for c in CANG[p[1]])]
+
+
+def strength3(total):
+    """量化总分 → 李洪成三档（中和带约占全部八字的两成）"""
+    if total > 170:
+        return "太旺"
+    if total > 30:
+        return "偏强"
+    if total >= -30:
+        return "中和偏强" if total > 0 else "中和偏弱"
+    if total >= -150:
+        return "偏弱"
+    return "太弱"
+
+
+MEDIATE = {"木": "火", "火": "土", "土": "金", "金": "水", "水": "木"}   # 甲克乙时，用"甲所生"通关
+
+
+def quyong(pillars):
+    """取用方法提示（徐乐吾《子平粹言》五法 + 李洪成）：只列出适用的方法，最后由人判断"""
+    me = GAN_WX[pillars[2][0]]
+    order = "木火土金水"
+    i = order.index(me)
+    yin, cai, guan, shi = order[(i - 1) % 5], order[(i + 2) % 5], order[(i + 3) % 5], order[(i + 1) % 5]
+    total = lianghua(pillars)[0]
+    lv = strength3(total)
+    w = wx_weights(pillars)
+    roots = has_root(pillars)
+    out = [f"日主旺衰（李洪成三档）：{lv}（量化总分 {total:+.0f}；±30 内算中和）"]
+    out.append("各五行字数：" + "  ".join(f"{k}{v:.1f}({wx_level(v)})" for k, v in w.items())
+               + "　← 约 2 个字为中和")
+    out.append("日主的根：" + ("、".join(roots) if roots else "没有根"))
+    m, _ = tongfang(pillars)
+    if (m["同"] > m["异"]) != (total > 0) or m["同"] == m["异"]:
+        out.append(f"⚠ 同方／异方点数（{m['同']} 对 {m['异']}）跟量化总分（{total:+.0f}）看法不一致或打平，"
+                   "强弱要人工再看：月令、透干、通根、合冲")
+    # 1 扶抑 / 从格
+    if lv == "太弱" and not roots:
+        out.append(f"① 从格？日主太弱又完全没有根，可能是从格（顺从最旺的五行），要人工确认；真从格少见")
+    elif lv in ("太弱", "偏弱"):
+        extra = "（有根不从，仍按身弱扶抑）" if lv == "太弱" else ""
+        out.append(f"① 扶抑：身弱{extra}，喜 印（{yin}）、比劫（{me}）帮身；忌 财（{cai}）、官杀（{guan}）、食伤（{shi}）"
+                   + ("。⚠ 李洪成：身太弱时，岁运帮身若同时引动旺的官杀，反而凶" if lv == "太弱" else ""))
+    elif lv in ("太旺", "偏强"):
+        if lv == "太旺":
+            out.append(f"① 扶抑／专旺：身太旺，先看能不能抑（官杀 {guan}、食伤 {shi}、财 {cai}）；"
+                       f"如果全局几乎都是 {me}、{yin}，没有克泄，要考虑专旺格（顺其势，喜 {me}、{yin}）")
+        else:
+            out.append(f"① 扶抑：身强，喜 官杀（{guan}）、食伤（{shi}）、财（{cai}）克泄耗；忌 印（{yin}）、比劫（{me}）")
+    else:
+        weakest = min(w, key=w.get)
+        out.append(f"① 扶抑：中和，日主用神不明显；以全局最弱的五行 {weakest} 为「全局用神」（李洪成），岁运不要再伤它")
+    # 2 调候
+    hv, hs = hannuan(pillars)
+    yz = pillars[1][1]
+    season = {"寅": "初春，还有余寒", "卯": "仲春", "辰": "暮春", "巳": "初夏", "午": "仲夏，最热", "未": "季夏，燥热",
+              "申": "初秋", "酉": "仲秋", "戌": "暮秋，偏燥", "亥": "初冬", "子": "仲冬，最寒", "丑": "季冬，寒湿"}[yz]
+    if hv > 6:
+        out.append(f"② 调候：八字偏暖燥（{hv:+d}），生于{yz}月（{season}），要用水（壬癸）调候"
+                   + ("，夏月出生调候尤其要优先" if yz in "巳午未" else ""))
+    elif hv < -6:
+        out.append(f"② 调候：八字偏寒湿（{hv:+d}），生于{yz}月（{season}），要用火（丙火）调候"
+                   + ("，冬月出生调候尤其要优先" if yz in "亥子丑" else ""))
+    else:
+        out.append(f"② 调候：寒暖适中（{hv:+d}），生于{yz}月（{season}），不必特别调候")
+    # 3 通关：两个相克的五行都很旺、势均力敌
+    for a in order:
+        b = KE[a]
+        if w[a] >= 2.5 and w[b] >= 2.5 and abs(w[a] - w[b]) <= 1.2:
+            m = MEDIATE[a]
+            out.append(f"③ 通关：{a}（{w[a]:.1f}）克 {b}（{w[b]:.1f}）两边势均力敌，可取 {m} 通关（{a}生{m}、{m}生{b}）")
+    if not any(x.startswith("③") for x in out):
+        out.append("③ 通关：没有两股势均力敌、互相克的五行，不必通关")
+    # 4 病药
+    out.append("④ 病药：如果原本的用神被某个字克住（「病」），能去掉那个字的五行就是「药」，要人工看")
+    weakest = min(w, key=w.get)
+    out.append(f"⑤ 全局最弱的五行：{weakest}（{w[weakest]:.1f} 个字）——李洪成的「全局用神」，常对应身体，岁运不宜再伤")
+    return out
+
+
+GAN_START_MONTH = {"甲": "丙", "己": "丙", "乙": "戊", "庚": "戊", "丙": "庚", "辛": "庚",
+                   "丁": "壬", "壬": "壬", "戊": "甲", "癸": "甲"}       # 五虎遁：寅月月干
+GAN_START_HOUR = {"甲": "甲", "己": "甲", "乙": "丙", "庚": "丙", "丙": "戊", "辛": "戊",
+                  "丁": "庚", "壬": "庚", "戊": "壬", "癸": "壬"}        # 五鼠遁：子时时干
+
+
+def check_pillars(y, m, d, h):
+    """检查书上或别人给的四柱是否自相矛盾（五虎遁定月干、五鼠遁定时干、干支阴阳），返回问题列表"""
+    errs = []
+    for name, p in zip("年月日时", (y, m, d, h)):
+        if len(p) != 2 or p[0] not in GAN or p[1] not in ZHI:
+            errs.append(f"{name}柱「{p}」不是干支")
+        elif (GAN.index(p[0]) - ZHI.index(p[1])) % 2:
+            errs.append(f"{name}柱「{p}」干支阴阳不配，不存在这个干支")
+    if errs:
+        return errs
+    mg = GAN[(GAN.index(GAN_START_MONTH[y[0]]) + (ZHI.index(m[1]) - 2) % 12) % 10]
+    if mg != m[0]:
+        errs.append(f"{y[0]}年{m[1]}月的月干应是{mg}（五虎遁），不是{m[0]}")
+    hg = GAN[(GAN.index(GAN_START_HOUR[d[0]]) + ZHI.index(h[1])) % 10]
+    if hg != h[0]:
+        errs.append(f"{d[0]}日{h[1]}时的时干应是{hg}（五鼠遁），不是{h[0]}")
+    return errs
+
+
 def run(y, mo, d, h, mi, sex="男", lon=KL_LON, tz=None, this_year=None, past=False, today=None):
     """完整八字报告（文字）。lon=None 不做真太阳时校正。past=True 加上过去印证资料。"""
     clock = datetime.datetime(y, mo, d, h, mi)
@@ -197,6 +333,8 @@ def run(y, mo, d, h, mi, sex="男", lon=KL_LON, tz=None, this_year=None, past=Fa
                f"（{ld}；未计透干增值与冲合，接近 0 时要人工复核）")
     hv, hs = hannuan(pillars)
     out.append(f"寒暖燥湿总分 {hv:+d} → {hs}（±6 之内为中和）")
+    out.append("—— 取用方法提示（只是起点，最后要人工判断）——")
+    out.extend("  " + x for x in quyong(pillars))
     yun = ec.getYun(1 if sex in ("男", "M", "m") else 0)
     out.append(f"起运：出生后 {yun.getStartYear()}年{yun.getStartMonth()}个月{yun.getStartDay()}天 起运"
                f"（{yun.getStartSolar().toYmd()}）")

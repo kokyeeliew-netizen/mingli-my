@@ -156,7 +156,10 @@ def report(pillars, dayun, birth_year, today=None):
     for w, yr, age, ly, dgz, hits in life_events(pillars, dayun, birth_year, today.year):
         lines.append(f"  {yr} 年（{age} 岁）流年{ly}，大运{dgz or '未起运'}：{'、'.join(hits)}")
     ms, xi, strong = last_12_months(pillars, today)
-    lines.append(f"二、过去 12 个月逐月（按节气分月；初步喜忌：{'身强' if strong else '身弱'}，"
+    from .bazi import strength3
+    lv = strength3(lianghua(pillars)[0])
+    tip = "；中和命，喜忌不明显，要看全局用神" if lv.startswith("中和") else ""
+    lines.append(f"二、过去 12 个月逐月（按节气分月；初步喜忌：{lv}{tip}，"
                  f"喜{''.join(sorted(xi, key='木火土金水'.index))}，需人工复核）")
     for start, jie, ygz, mgz, ss, mark, hits in ms:
         lines.append(f"  {start} 起（{jie}）{ygz}年 {mgz}月：天干{ss}（{SS_HINT[ss]}），干支{mark}；"
