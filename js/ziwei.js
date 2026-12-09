@@ -68,6 +68,37 @@ function chart(date, hm, sex, lonArg, tzArg, now = new Date()) {
     });
   });
   out.push('自化：' + (zh.join('；') || '无'));
+  // 宫干飞化（《华山钦天四化紫微斗数飞星秘仪》"宫位四化主运势"）：每宫天干的禄权科忌落在哪一宫
+  const Z12 = '子丑寅卯辰巳午未申酉戌亥';
+  const byBr = {}; a.palaces.forEach(p => { byBr[p.earthlyBranch] = p; });
+  const shift = (p, n) => byBr[Z12[(Z12.indexOf(p.earthlyBranch) + n + 12) % 12]];
+  const whereStar = star => a.palaces.find(q => starsIn(q).includes(star));
+  const nm = p => p.name.replace(/宫$/, '');
+  const fly = [];
+  const ORDER = ['命宫', '兄弟', '夫妻', '子女', '财帛', '疾厄', '迁移', '仆役', '官禄', '田宅', '福德', '父母'];
+  [...a.palaces].sort((x, y) => ORDER.indexOf(x.name) - ORDER.indexOf(y.name)).forEach(p => {
+    fly.push(`  ${nm(p)}(${p.heavenlyStem})：` + SIHUA[p.heavenlyStem].map((star, k) => {
+      const q = whereStar(star);
+      return `${HN[k]}→${q ? nm(q) : '（盘中无此星）'}`;
+    }).join(' '));
+  });
+  out.push('宫干飞化（每宫天干的禄权科忌飞入哪宫）：\n' + fly.join('\n'));
+  // 生年干与哪一宫同干：先天格局（生年四化）的来源
+  const yg = a.chineseDate.split(' ')[0][0];
+  const src = a.palaces.filter(p => p.heavenlyStem === yg).map(nm);
+  out.push(`生年干${yg}：与本命${src.join('、')}宫同干 → 生年四化（先天格局）的来源在${src.join('、')}（华山派：同命宫、财帛等自身宫＝靠自己；同兄弟、仆役等他人宫＝要借助别人）`);
+  // 华山"入门一诀"：以某宫为命，看它的官禄宫（三合后四位）宫干化忌，不可入／冲该宫及该宫的田宅宫
+  const warn = [];
+  a.palaces.forEach(p => {
+    const gl = shift(p, 4), tz = shift(p, 3);
+    const q = whereStar(SIHUA[gl.heavenlyStem][3]);
+    if (!q) return;
+    if (q === p) warn.push(`${nm(p)}（忌入本宫）`);
+    else if (q === shift(p, 6)) warn.push(`${nm(p)}（忌冲本宫）`);
+    else if (q === tz) warn.push(`${nm(p)}（忌入其田宅）`);
+    else if (q === shift(tz, 6)) warn.push(`${nm(p)}（忌冲其田宅）`);
+  });
+  out.push('华山入门一诀（各宫之官禄宫化忌入冲本宫或其田宅＝该事较不顺，需人工复核）：' + (warn.join('、') || '无'));
   // 流年禄存/擎羊/陀罗落宫：机会、风险、功课
   const LU = { 甲: '寅', 乙: '卯', 丙: '巳', 丁: '午', 戊: '巳', 己: '午', 庚: '申', 辛: '酉', 壬: '亥', 癸: '子' };
   const ZHI = '子丑寅卯辰巳午未申酉戌亥';
