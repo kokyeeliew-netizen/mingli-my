@@ -27,3 +27,19 @@ def test_board_shunfei():
     b = board(3)          # 1997 年三碧入中，五黄到西（兑 7）
     assert b[7] == 5
     assert board(4)[4] == 3   # 1996 甄宅：四绿入中，三碧到东南
+
+
+@pytest.mark.parametrize("ymd,star", [
+    ((1926, 8, 8), 7), ((1926, 9, 2), 9), ((1926, 10, 8), 9), ((1926, 11, 5), 8),
+    ((1926, 12, 5), 5), ((1926, 12, 21), 7), ((1926, 12, 23), 5), ((1927, 1, 6), 1),
+    ((1927, 2, 1), 9),
+])
+def test_almanac_day_stars(ymd, star):
+    """白鹤鸣《择日通胜万年历》1926–27 逐日紫白（第 59 页）"""
+    assert stars(dt.datetime(*ymd, 12))[2] == star
+
+
+def test_almanac_month_stars():
+    assert stars(dt.datetime(1926, 9, 6))[1] == 5    # 七月丙申五黄
+    assert stars(dt.datetime(1926, 12, 5))[1] == 2   # 十月己亥二黑
+    assert stars(dt.datetime(1927, 2, 1))[1] == 9    # 十二月辛丑九紫
