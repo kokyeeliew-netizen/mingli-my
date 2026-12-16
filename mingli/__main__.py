@@ -189,6 +189,20 @@ def _check_liuren(args):
 
 
 def _check_xuankong(args):
+    import datetime as _dt
+    for x in args:
+        if x.startswith("时="):
+            v = x[2:]
+            try:
+                _dt.datetime.fromisoformat(v if "T" in v else v + "T12:00")
+            except ValueError:
+                raise ValueError(f"时= 后面要写日期，例 时=2027-03-01 或 时=2027-03-01T10:00，不是「{v}」") from None
+    rest = [x for x in args if not x.startswith("时=")]
+    _check_xuankong_core(rest)
+    return args
+
+
+def _check_xuankong_core(args):
     if len(args) < 2 or not args[0].isdigit() or not 1 <= int(args[0]) <= 9:
         raise ValueError("格式：xuankong 运(1-9) 向=度数，或 xuankong 运 坐山 [替]；例：xuankong 9 向=184")
     if args[1].startswith("向="):

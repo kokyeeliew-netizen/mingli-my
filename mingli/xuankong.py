@@ -4,6 +4,9 @@
   用罗盘度数：  python -m mingli xuankong 运 向=度数     例：python -m mingli xuankong 9 向=183.5
     （向＝大门／屋前朝向的度数，0°＝正北；偏离山中线 3° 以上自动用替卦，
       离两山交界 1.5° 以内提示空亡线）
+  加流年月日时飞星：后面加 时=2027-03-01T10:00（只看年月日可写 时=2027-03-01）
+                    例：python -m mingli xuankong 9 子 时=2027-03-01T10:00
+    （规则见 mingli/liuxing.py，依白鹤鸣《飞星改运显锋芒》下册，书中三个实例全部吻合）
 替卦依《沈氏玄空学》：山星／向星原本是 n 的，到 n 宫找与坐（向）同元龙的那一山，
 用它的"替星"入中，顺逆仍按那一山的阴阳；n＝5 不替。
 替星口诀：子癸甲申贪狼(1)，壬卯乙未坤巨门(2)，乾亥辰巽巳戌武曲(6)，
@@ -59,6 +62,11 @@ def chengmen(yun,zuo):
     return out
 
 def main(argv):
+    when=None
+    for a in list(argv):
+        if a.startswith("时="):
+            import datetime as _dt
+            v=a[2:]; when=_dt.datetime.fromisoformat(v if "T" in v else v+"T12:00"); argv.remove(a)
     yun=int(argv[0]); zuo=argv[1]; ti=len(argv)>2 and argv[2]=="替"
     if zuo.startswith("向="):
         zuo,off,ti,note=from_deg(float(zuo[2:]))
@@ -73,6 +81,15 @@ def main(argv):
     name={4:"巽东南",9:"离南",2:"坤西南",3:"震东",5:"中",7:"兑西",8:"艮东北",1:"坎北",6:"乾西北"}
     for row in ((4,9,2),(3,5,7),(8,1,6)):
         print("  ".join(f"{name[p]}:山{sp[p]}向{xp[p]}运{yp[p]}" for p in row))
+    if when:
+        from .liuxing import stars, board
+        ys,ms,ds,hs=stars(when); bs=[board(x) for x in (ys,ms,ds,hs)]
+        print(f"{when:%Y-%m-%d %H:%M}：流年{ys}、流月{ms}、流日{ds}、流时{hs}入中（各宫：年/月/日/时）")
+        for row in ((4,9,2),(3,5,7),(8,1,6)):
+            print("  ".join(f"{name[p]}:{'/'.join(str(b[p]) for b in bs)}" for p in row))
+        bad=[f"{name[p]}（{'年五黄' if bs[0][p]==5 else ''}{'年二黑' if bs[0][p]==2 else ''}{'月五黄' if bs[1][p]==5 else ''}{'月二黑' if bs[1][p]==2 else ''}）"
+             for p in (1,8,3,4,9,2,7,6,5) if 5 in (bs[0][p],bs[1][p]) or 2 in (bs[0][p],bs[1][p])]
+        print("五黄、二黑到（宜静、可用金器化）：" + "、".join(bad))
     cm=chengmen(yun,zuo)
     print("城门：" + "；".join(f"{name[p]}（运盘{s}）{'可用，旺星到城门' if ok else '不可用'}" for p,s,ok in cm))
 

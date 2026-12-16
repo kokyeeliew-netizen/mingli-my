@@ -1,0 +1,60 @@
+"""流年、流月、流日、流时紫白飞星入中宫（白鹤鸣《飞星改运显锋芒》下册）
+年：以立春分年，2025 乙巳年二黑入中，每年退一。
+月：以节分月；子午卯酉年正月八白、辰戌丑未年正月五黄、寅申巳亥年正月二黑入中，每月退一。
+日：交冬至、雨水、谷雨之后，甲子日分别以一白、七赤、四绿入中，按日干支序号每日进一（阳遁）；
+    交夏至、处暑、霜降之后，甲子日分别以九紫、三碧、六白入中，每日退一（阴遁）。
+    书中速查表与两个实例（1997-07-15 戊午日九紫、1998-06-22 庚子日九紫）都是：一交中气，
+    就用该中气那一栏、按当天干支查（等于以中气前后那个甲子起算），不是等中气后第一个甲子才换。
+时：冬至后子午卯酉日子时一白、辰戌丑未日子时四绿、寅申巳亥日子时七赤入中，每时辰进一；
+    夏至后分别九紫、六白、三碧入中，每时辰退一。
+入中之后一律按洛书顺飞布九宫（书中 1997-07-15 高宅、1996 甄宅两例都是顺布）。
+"""
+import datetime as dt
+from lunar_python import Solar
+
+Z = "子丑寅卯辰巳午未申酉戌亥"
+G = "甲乙丙丁戊己庚辛壬癸"
+
+def _n(x):
+    return (x - 1) % 9 + 1
+
+def _sx(gz):  # 干支在六十甲子中的序号
+    g, z = G.index(gz[0]), Z.index(gz[1])
+    return [i for i in range(60) if i % 10 == g and i % 12 == z][0]
+
+def _zhongqi(when):
+    """when 之前最近的一个中气：(起星, 方向)"""
+    out = []
+    for y in (when.year - 1, when.year):
+        t = Solar.fromYmd(y, 6, 1).getLunar().getJieQiTable()
+        for name, star, d in (("冬至", 1, 1), ("雨水", 7, 1), ("谷雨", 4, 1),
+                              ("夏至", 9, -1), ("处暑", 3, -1), ("霜降", 6, -1), ("DONG_ZHI", 1, 1)):
+            x = t[name]
+            out.append((dt.date(x.getYear(), x.getMonth(), x.getDay()), star, d))
+    return [x for x in sorted(set(out)) if x[0] <= when.date()][-1][1:]
+
+def stars(when: dt.datetime):
+    """返回 (年星, 月星, 日星, 时星)"""
+    l = Solar.fromYmdHms(when.year, when.month, when.day, when.hour, when.minute, 0).getLunar()
+    yz = l.getYearInGanZhiByLiChun()
+    ystar = _n(2 - (_sx(yz) - _sx("乙巳")))
+    m = (Z.index(l.getMonthInGanZhiExact()[1]) - 2) % 12          # 寅月=0（正月）
+    mstart = {0: 8, 1: 5, 2: 2}[Z.index(yz[1]) % 3]                 # 子=0 → 八白
+    mstar = _n(mstart - m)
+    st, d = _zhongqi(when)
+    dstar = _n(st + d * _sx(l.getDayInGanZhi()))
+    # 时：以冬至、夏至交节时刻分阴阳；用 23 点换日的日支
+    t = l.getJieQiTable()
+    def at(s): return dt.datetime(s.getYear(), s.getMonth(), s.getDay(), s.getHour(), s.getMinute())
+    jie = sorted([(at(t[k]), k) for k in ("冬至", "夏至", "DONG_ZHI")] +
+                 [(at(Solar.fromYmd(when.year - 1, 6, 1).getLunar().getJieQiTable()["夏至"]), "夏至")])
+    yang = [k for d, k in jie if d <= when][-1] in ("冬至", "DONG_ZHI")
+    dz = Z.index(l.getDayInGanZhiExact()[1]); h = Z.index(l.getTimeZhi())
+    hstart = {0: 1, 1: 4, 2: 7}[dz % 3] if yang else {0: 9, 1: 6, 2: 3}[dz % 3]
+    hstar = _n(hstart + h) if yang else _n(hstart - h)
+    return ystar, mstar, dstar, hstar
+
+SEQ = [5, 6, 7, 8, 9, 1, 2, 3, 4]
+def board(c):
+    """c 入中，顺飞九宫：{宫位洛书数: 星}"""
+    return {p: _n(c + i) for i, p in enumerate(SEQ)}
