@@ -327,6 +327,8 @@ def run(y, mo, d, h, mi, sex="男", lon=KL_LON, tz=None, this_year=None, past=Fa
     out.append(f"日主同方 {m['同']}({sb['同']})  vs  日主异方 {m['异']}({sb['异']})  ← 括号 = 地支附属之气")
     ss_ = shensha(pillars)
     out.append("神煞：" + ("；".join(ss_) if ss_ else "无常用神煞"))
+    from .zengyun import report as _zy
+    out.extend(_zy(pillars))
     out.append("幸运数字（喜用神五行的河图数）：" + " ".join(f"{k}={v}" for k, v in LUCKY.items()))
     lt, ld = lianghua(pillars)
     out.append(f"量化五行力（简化版）总分 {lt:+.0f} → {'身强' if lt > 0 else '身弱'}"
