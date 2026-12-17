@@ -61,6 +61,35 @@ def chengmen(yun,zuo):
         out.append((p,s,sg<0))
     return out
 
+LUOSHU={p:p for p in range(1,10)}
+NAME={4:"巽东南",9:"离南",2:"坤西南",3:"震东",5:"中",7:"兑西",8:"艮东北",1:"坎北",6:"乾西北"}
+def geju(yun,yp,sp,xp,zp,xpal):
+    """格局（白鹤鸣《风水高手飞星秘笈》、《沈氏玄空学》）：到山到向四局、反伏吟、合十、三般卦、入囚"""
+    out=[]
+    a,b=sp[zp]==yun, xp[xpal]==yun
+    if a and b: out.append("旺山旺向（到山到向）：丁财两旺")
+    elif sp[xpal]==yun and xp[zp]==yun: out.append("上山下水：旺星颠倒，损丁破财，要靠峦头（向有山、坐有水）补救")
+    elif sp[xpal]==yun and xp[xpal]==yun: out.append("双星到向：向方宜见水又宜有山（如水外有楼）")
+    elif sp[zp]==yun and xp[zp]==yun: out.append("双星到坐：坐方宜有山又宜见水（屋后有水再有山）")
+    for nm,pl in (("山星",sp),("向星",xp)):
+        if pl[5]==5:
+            out.append(f"{nm}五入中{'顺飞＝伏吟' if pl[6]==6 else '逆飞＝反吟'}（与洛书元旦盘{'字字相同' if pl[6]==6 else '字字相反'}）：反伏吟祸害比上山下水更重，不宜立此线")
+    if all(sp[p]+yp[p]==10 for p in range(1,10)): out.append("山星与运盘合十（玄空合十卦，吉，尤宜一、九运）")
+    if all(xp[p]+yp[p]==10 for p in range(1,10)): out.append("向星与运盘合十（玄空合十卦，吉，尤宜一、九运）")
+    if all(sp[p]+xp[p]==10 for p in range(1,10)): out.append("山星向星全盘合十")
+    grp=lambda p:{sp[p]%3,xp[p]%3,yp[p]%3}
+    if all(grp(p)=={sp[p]%3} for p in range(1,10)): out.append("父母三般卦（每宫一四七／二五八／三六九），配合峦头比旺山旺向更好")
+    def lian(p):
+        v=sorted({sp[p],xp[p],yp[p]})
+        return len(v)==3 and any(sorted({(x-1)%9+1 for x in (s,s+1,s+2)})==v for s in range(1,10))
+    if all(lian(p) for p in range(1,10)): out.append("连珠三般卦（每宫三星相连，如一二三、八九一）")
+    n=xp[5]
+    if n==5: out.append("入囚：中宫向星五黄，五黄入中不囚，宅运长")
+    else:
+        out.append(f"入囚：中宫向星{n} → 交{n}运时令星入囚，宅运约 {20*((n-yun)%9)} 年"
+                   "（与《沈氏玄空学》地运长短表相同；单数进的屋易入囚，双数进、中间有天井，或向首有门路、水，就囚不住）")
+    return out
+
 def main(argv):
     when=None
     for a in list(argv):
@@ -90,6 +119,7 @@ def main(argv):
         bad=[f"{name[p]}（{'年五黄' if bs[0][p]==5 else ''}{'年二黑' if bs[0][p]==2 else ''}{'月五黄' if bs[1][p]==5 else ''}{'月二黑' if bs[1][p]==2 else ''}）"
              for p in (1,8,3,4,9,2,7,6,5) if 5 in (bs[0][p],bs[1][p]) or 2 in (bs[0][p],bs[1][p])]
         print("五黄、二黑到（宜静、可用金器化）：" + "、".join(bad))
+    print("格局：" + "；".join(geju(yun,yp,sp,xp,zp,xpal)))
     cm=chengmen(yun,zuo)
     print("城门：" + "；".join(f"{name[p]}（运盘{s}）{'可用，旺星到城门' if ok else '不可用'}" for p,s,ok in cm))
 
