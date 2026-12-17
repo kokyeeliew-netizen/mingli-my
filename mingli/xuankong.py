@@ -83,6 +83,8 @@ def geju(yun,yp,sp,xp,zp,xpal):
         v=sorted({sp[p],xp[p],yp[p]})
         return len(v)==3 and any(sorted({(x-1)%9+1 for x in (s,s+1,s+2)})==v for s in range(1,10))
     if all(lian(p) for p in range(1,10)): out.append("连珠三般卦（每宫三星相连，如一二三、八九一）")
+    if any("吟" in x for x in out) and any("三般卦" in x for x in out):
+        out.append("反伏吟但全局合成三般卦：《沈氏玄空学》说可化凶为吉，不一概论凶，要配合峦头")
     n=xp[5]
     if n==5: out.append("入囚：中宫向星五黄，五黄入中不囚，宅运长")
     else:
