@@ -29,3 +29,21 @@ def test_y():
     # Y 一般是子音 7；名字没有 AEIOU 时当母音（Lyn、Ty）
     assert name_numbers("Lyn")[0][0]["vowels"] == [7]
     assert name_numbers("Kelly")[0][0]["vowels"] == [5]
+
+
+def test_all_book_names():
+    # 书中第 13 章全部举例名字（79 个）；Jonathan 书中列在外在表达 11，实算 1+5+2+8+5=21→3，书本错误
+    S = {1: "Ann Jack", 2: "Anna Elizabeth Adam Oliver", 3: "Amanda Joanne Samantha", 4: "Stuart Una Angus Paul",
+         5: "Mike Shirley Keith Drew", 6: "Charles Allen Megan Jane", 7: "Joan Angela Hamilton Marianne",
+         8: "Joanna Bruce Jonathan", 9: "Samuel Claude Jim", 10: "Lisa Craig David Douglas", 11: "Robert Errol Cleo"}
+    E = {1: "Sue Joe", 2: "Samantha Jose Nicholas", 3: "Sacha Keith Jody Beth", 4: "Eloise Ada Rod Angus",
+         5: "Dianna Andrew Stuart Rachel", 6: "James Jane Douglas Angela", 7: "Oliver Philip Megan",
+         8: "Adam Samuel Bill", 9: "Sarah Pat Don", 10: "Craig Paul Shirley Claude Ann", 11: "Allen Joanne Kara",
+         22: "Hamilton Robert"}
+    for k, v in S.items():
+        for w in v.split():
+            assert nums(w)[0] == k, w
+    for k, v in E.items():
+        for w in v.split():
+            assert nums(w)[1] == k, w
+    assert nums("Jonathan")[1] == 3
