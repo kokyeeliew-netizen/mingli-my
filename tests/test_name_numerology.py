@@ -47,3 +47,21 @@ def test_all_book_names():
         for w in v.split():
             assert nums(w)[1] == k, w
     assert nums("Jonathan")[1] == 3
+
+
+def test_soul_22_reduces():
+    # 灵魂内驱数范围 1–11：Mike Turner 母音 9+5+3+5=22 → 4；外在表达 31 → 4；完整 53 → 8
+    r = name_numbers("Mike Turner")[1]
+    assert (r["soul"], r["expression"], r["complete"]) == (4, 4, 8)
+
+
+def test_personal_year_span():
+    from mingli.numerology import personal_year_span
+    # 7 月 14 日：2027 年流年 5，从 2026-11-01（4→5）到 2027-09-01（5→6），共 10 个月
+    assert personal_year_span(7, 14, 2027) == (5, (2026, 11), (2027, 9))
+    # 九年合计 108 个月
+    tot = 0
+    for yy in range(2020, 2029):
+        n, (a, am), (b, bm) = personal_year_span(7, 14, yy)
+        tot += (b - a) * 12 + bm - am
+    assert tot == 108

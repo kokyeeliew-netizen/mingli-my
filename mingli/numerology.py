@@ -51,6 +51,17 @@ def personal_year(m, d, year):
     return v
 
 
+# 菲利普斯第 9 章：上一个流年数 → 过渡到下一个流年的大约日期（当年月份）
+_SHIFT = {9: 10, 1: 11, 2: 9, 3: 10, 4: 11, 5: 9, 6: 10, 7: 8, 8: 9}
+
+
+def personal_year_span(m, d, year):
+    """个人流年实际作用期（菲利普斯）：从前一年某月 1 日起，到当年某月 1 日止（各流年 10 或 13 个月）"""
+    n = personal_year(m, d, year)
+    prev = 9 if n == 1 else n - 1
+    return n, (year - 1, _SHIFT[prev]), (year, _SHIFT[n])
+
+
 def render(y, m, d, this_year):
     nu = numerology(y, m, d)
     out = [f"生命灵数：数字总和 {nu['digits_sum']} → 主宰数 {nu['ruling']}；日数 {nu['day_number']}"]
@@ -63,6 +74,11 @@ def render(y, m, d, this_year):
     out.append("   四个高峰：" + "；".join(f"{a}岁({yy})峰值{v}" for v, a, yy in pk))
     out.append(f"   个人流年：{this_year}年={personal_year(m, d, this_year)}，"
                f"{this_year + 1}年={personal_year(m, d, this_year + 1)}")
+    sp = []
+    for yy in (this_year, this_year + 1):
+        n, (a, am), (b, bm) = personal_year_span(m, d, yy)
+        sp.append(f"{yy}年流年{n}约 {a}-{am:02d}-01 至 {b}-{bm:02d}-01")
+    out.append("   菲利普斯过渡期：" + "；".join(sp) + "（交界前后 2–5 个月两种影响并存）")
     return "\n".join(out)
 
 
@@ -80,6 +96,12 @@ def _red11(n, no_one=False):
     if no_one and n == 1:
         n = 10
     return n
+
+
+def _soul(n):
+    """灵魂内驱数范围 1–11（书中：22/4 只出现在外在表达数和完整姓名数），母音合计 22 化成 4"""
+    n = _red11(n)
+    return 4 if n == 22 else n
 
 
 def _fmt(n):
@@ -104,11 +126,11 @@ def name_numbers(name):
         v, k = split_word(w)
         allv += v
         allk += k
-        res.append(dict(word=w, vowels=v, consonants=k, soul=_red11(sum(v)) if v else None,
+        res.append(dict(word=w, vowels=v, consonants=k, soul=_soul(sum(v)) if v else None,
                         expression=_red11(sum(k)) if k else None, complete=_red11(sum(v) + sum(k), True)))
     digits = allv + allk
     grid = {i: digits.count(i) for i in range(1, 10)}
-    total = dict(word=" ".join(words), vowels=allv, consonants=allk, soul=_red11(sum(allv)) if allv else None,
+    total = dict(word=" ".join(words), vowels=allv, consonants=allk, soul=_soul(sum(allv)) if allv else None,
                  expression=_red11(sum(allk)) if allk else None, complete=_red11(sum(digits), True))
     return res, total, grid
 
