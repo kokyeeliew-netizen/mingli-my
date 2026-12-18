@@ -62,6 +62,16 @@ def suggest(name, n=3):
     return hits[:n]
 
 
+def fmt_offset(off):
+    """UTC 偏移小时 → 'UTC+7:30'、'UTC-5:00'"""
+    mins = round(abs(off) * 60)
+    return f"UTC{'-' if off < 0 else '+'}{mins // 60}:{mins % 60:02d}"
+
+
+def fmt_lon(lon):
+    return f"{abs(lon)}°{'W' if lon < 0 else 'E'}"
+
+
 def default_tz(lon):
     """没有指定时区时：东经 109° 以东当作东马（砂拉越、沙巴），否则西马／新加坡。
     马来西亚以外的地点请用城市名（台湾城市已内建时区）或另给时区。"""
@@ -71,6 +81,14 @@ def default_tz(lon):
 def utc_offset_hours(dt, tz):
     """某地当时钟表时间的 UTC 偏移（小时）"""
     return dt.replace(tzinfo=ZoneInfo(tz)).utcoffset().total_seconds() / 3600
+
+
+def to_beijing(dt, tz):
+    """某地钟表时间 → 同一瞬间的北京时间（UTC+8）。
+
+    节气是全球同一瞬间，底层历法的节气表用北京时间，所以比节气前要先换算。
+    """
+    return dt - datetime.timedelta(hours=utc_offset_hours(dt, tz) - 8)
 
 
 def equation_of_time(dt):

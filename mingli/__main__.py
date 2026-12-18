@@ -27,7 +27,7 @@ import sys
 from . import __version__, bazi, bazhai, liuren, meihua, qimen, xuankong
 import datetime
 
-from .mytime import PLACES, parse_place, resolve_place
+from .mytime import PLACES, default_tz, parse_place, resolve_place
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -130,13 +130,13 @@ def desk(code=None, clock=None, outdir="客户资料", ask=input):
     if clock is None:
         clock = ask("要不要同时排照钟表时间的盘来定盘？（时间来源是家人记得、不太确定时要）输入 y 再按 Enter，不要就直接按 Enter：")
     clock = str(clock).strip().lower() in ("y", "yes", "1", "要")
-    parts = [("真太阳时", lon, tz)] + ([("照钟表时间（定盘对照用）", None, None)] if clock else [])
+    parts = [("真太阳时", lon, tz)] + ([("照钟表时间（定盘对照用）", None, tz or (default_tz(lon) if lon is not None else None))] if clock else [])
     out = []
     for title, ln, z in parts:
         out.append(f"===== {title} =====")
         out.append(bazi.run(y, m, d, h, mi, sex, ln, z, past=True))
         try:
-            out.append("\n" + _ziwei(y, m, d, h, mi, sex, ln, z, capture=True))
+            out.append("\n" + _ziwei(y, m, d, h, mi, sex, ln, z if ln is not None else None, capture=True))
         except (ValueError, OSError, subprocess.CalledProcessError) as e:
             out.append(f"\n（紫微没排出来：{e}）")
         out.append("")
@@ -288,12 +288,13 @@ def _main(argv=None):
         desk(a.code, a.clock, a.out)
     elif a.cmd == "code":
         y, m, d, h, mi, sex, lon, tz = parse_code(a.code)
-        if a.clock:
-            lon, tz = None, None
+        if a.clock:                       # 不校正太阳时，但仍保留时区，节气才比得准
+            tz = tz or (default_tz(lon) if lon is not None else None)
+            lon = None
         print(bazi.run(y, m, d, h, mi, sex, lon, tz, past=a.past))
         if a.ziwei:
             print()
-            print(_ziwei(y, m, d, h, mi, sex, lon, tz, capture=True))
+            print(_ziwei(y, m, d, h, mi, sex, lon, tz if lon is not None else None, capture=True))
     elif a.cmd == "meihua":
         print(meihua.by_time(*a.nums) if a.mode == "time" else meihua.by_numbers(*a.nums[:2]))
     elif a.cmd == "qimen":

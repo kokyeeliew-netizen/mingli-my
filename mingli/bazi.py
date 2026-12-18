@@ -1,13 +1,14 @@
 """八字排盘：四柱、十神、藏干、五行、强弱点数、量化五行力、寒暖燥湿、神煞、大运
 
 方法出处见 README「参考书目」。23:00 起换日（早子时换日柱）。
+年柱、月柱、起运按出生那一瞬间是否过节气（换算成北京时间再比）；日柱、时柱按真太阳时。
 """
 import datetime
 
 from lunar_python import Solar
 
 from . import numerology
-from .mytime import KL_LON, true_solar
+from .mytime import KL_LON, default_tz, fmt_lon, fmt_offset, to_beijing, true_solar
 
 GAN = "甲乙丙丁戊己庚辛壬癸"
 ZHI = "子丑寅卯辰巳午未申酉戌亥"
@@ -151,9 +152,26 @@ def eight_char(ts):
     return ec
 
 
-def pillars_at(ts):
+def pillars_at(ts, bj=None):
+    """四柱。ts = 真太阳时（定日柱、时柱）；bj = 同一瞬间的北京时间（定年柱、月柱），不给就用 ts"""
     ec = eight_char(ts)
-    return [ec.getYear(), ec.getMonth(), ec.getDay(), ec.getTime()]
+    term = eight_char(bj) if bj else ec
+    return [term.getYear(), term.getMonth(), ec.getDay(), ec.getTime()]
+
+
+def jie_note(bj, minutes=120):
+    """出生时间离「节」（换月的节气）不到两小时就提醒，钟表差一点月柱就会不同"""
+    lun = Solar.fromYmdHms(bj.year, bj.month, bj.day, bj.hour, bj.minute, 0).getLunar()
+    for jie, word in ((lun.getPrevJie(), "刚过"), (lun.getNextJie(), "快到")):
+        s = jie.getSolar()
+        t = datetime.datetime(s.getYear(), s.getMonth(), s.getDay(), s.getHour(), s.getMinute(), s.getSecond())
+        gap = abs((bj - t).total_seconds()) / 60
+        if gap < minutes:
+            return f"⚠ 出生时间{word}节气「{jie.getName()}」，只差约 {gap:.0f} 分钟；出生时间若有误差，月柱（立春连年柱）会不同，要核对"
+    return None
+
+
+SHENGXIAO = dict(zip(ZHI, "鼠牛虎兔龙蛇马羊猴鸡狗猪"))
 
 
 # ---------------- 旺衰三档、从格判断、取用方法提示（李洪成讲义、徐乐吾《子平粹言》） ----------------
@@ -296,22 +314,28 @@ def run(y, mo, d, h, mi, sex="男", lon=KL_LON, tz=None, this_year=None, past=Fa
     """完整八字报告（文字）。lon=None 不做真太阳时校正。past=True 加上过去印证资料。"""
     clock = datetime.datetime(y, mo, d, h, mi)
     ts, corr, off = true_solar(clock, lon, tz)
-    lun = Solar.fromYmdHms(ts.year, ts.month, ts.day, ts.hour, ts.minute, 0).getLunar()
-    ec = eight_char(ts)
+    if lon is not None and tz is None:
+        tz = default_tz(lon)
+    bj = to_beijing(clock, tz) if tz else clock      # 没有时区资料时，当作北京时间（UTC+8）
+    term = eight_char(bj)                            # 年柱、月柱、起运
     # 显示用农历日期：23:00 后按"子时换日"算次日
     disp = ts + datetime.timedelta(hours=1) if ts.hour == 23 else ts
     lun_disp = Solar.fromYmdHms(disp.year, disp.month, disp.day, disp.hour, disp.minute, 0).getLunar()
-    pillars = [ec.getYear(), ec.getMonth(), ec.getDay(), ec.getTime()]
+    pillars = pillars_at(ts, bj)
     dg = pillars[2][0]
     out = []
     if lon is None:
         out.append(f"钟表时间 {clock:%Y-%m-%d %H:%M}（未做真太阳时校正）")
     else:
-        h_, m_ = int(off), round((off - int(off)) * 60)
-        out.append(f"钟表时间 {clock:%Y-%m-%d %H:%M}（当时 UTC+{h_}:{m_:02d}，经度 {lon}°E）"
+        out.append(f"钟表时间 {clock:%Y-%m-%d %H:%M}（当时 {fmt_offset(off)}，经度 {fmt_lon(lon)}）"
                    f" → 真太阳时 {ts:%Y-%m-%d %H:%M}（校正 {corr:+.0f} 分钟）")
+    sx, sx_ly = SHENGXIAO[pillars[0][1]], SHENGXIAO[lun_disp.getYearInGanZhi()[1]]
+    other = "" if sx == sx_ly else f"；照农历新年算是{sx_ly}"
     out.append(f"农历 {lun_disp.getYearInGanZhi()}年 {lun_disp.getMonthInChinese()}月{lun_disp.getDayInChinese()}"
-               f"  生肖{lun.getYearShengXiao()}（以立春为界）")
+               f"  生肖{sx}（以立春为界{other}）")
+    note = jie_note(bj)
+    if note:
+        out.append(note)
     out.append("四柱：" + "  ".join(pillars))
     wx = {k: 0 for k in "木火土金水"}
     for i, p in enumerate(pillars):
@@ -337,7 +361,7 @@ def run(y, mo, d, h, mi, sex="男", lon=KL_LON, tz=None, this_year=None, past=Fa
     out.append(f"寒暖燥湿总分 {hv:+d} → {hs}（±6 之内为中和）")
     out.append("—— 取用方法提示（只是起点，最后要人工判断）——")
     out.extend("  " + x for x in quyong(pillars))
-    yun = ec.getYun(1 if sex in ("男", "M", "m") else 0)
+    yun = term.getYun(1 if sex in ("男", "M", "m") else 0)
     out.append(f"起运：出生后 {yun.getStartYear()}年{yun.getStartMonth()}个月{yun.getStartDay()}天 起运"
                f"（{yun.getStartSolar().toYmd()}）")
     dy = [f"{x.getStartAge()}岁({x.getStartYear()}) {x.getGanZhi()}" for x in yun.getDaYun()[1:9]]
