@@ -319,6 +319,9 @@ def _main(argv=None):
             b = tuple(int(x) for x in a.args[-1].split("-"))
             a.args = a.args[:-1]
         print(nm.render_name(" ".join(a.args), b))
+        if b:
+            import datetime as _dt
+            print(nm.render_gabrielle(*b, name=" ".join(a.args), year=_dt.date.today().year + 1))
     elif a.cmd == "xingming":
         from . import xingming
         try:

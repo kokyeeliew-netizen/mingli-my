@@ -182,3 +182,50 @@ def render_name(name, birth=None):
         out.append(f"  出生图缺的数字 {missing or '无'}，姓名图补上 {gained or '无'}")
         out.append("  ⚠ 与出生图相同的力量之箭（力量过度集中，书中认为最不理想）：" + ("、".join(dup) or "无"))
     return "\n".join(out)
+
+
+# ===== 主流算法对照（Tania Gabrielle《The Ultimate Guide to Numerology》）=====
+GB_MASTER = (11, 22, 33, 44)
+
+
+def _compound(n, masters=GB_MASTER):
+    """写成书中格式：复合数一路化到个位，中间各步都写出，例 98 → '98/17/8'、38 → '38/11/2'、25 → '25/7'"""
+    chain = [n]
+    while n > 9:
+        n = sum(int(c) for c in str(n))
+        chain.append(n)
+    return "/".join(str(x) for x in chain)
+
+
+def gabrielle(y, m, d, name=None, year=None):
+    """Day of Birth、Life Purpose（全部数字相加）、Destiny（出生证明全名）；
+    个人流年从生日那个月起换（不是 1 月 1 日），个人流月 = 月份 + 个人流年"""
+    lp = sum(int(c) for c in f"{m}{d}{y}")
+    out = dict(day=_compound(d, (11, 22)), life_purpose=_compound(lp))
+    # 常见网上计算器：月、日、年各自化成个位（保留 11、22、33）再相加
+    def red(n):
+        while n > 9 and n not in (11, 22, 33):
+            n = sum(int(c) for c in str(n))
+        return n
+    lp2 = red(m) + red(d) + red(sum(int(c) for c in str(y)))
+    out["life_path_split"] = _compound(lp2, (11, 22, 33))
+    if name:
+        letters = [c for c in name.upper() if c.isalpha()]
+        out["destiny"] = _compound(sum(LETTER[c] for c in letters))
+    if year:
+        py = personal_year(m, d, year)
+        out["personal_year"] = (py, f"{year}-{m:02d} 起（生日那个月）")
+    return out
+
+
+def render_gabrielle(y, m, d, name=None, year=None):
+    g = gabrielle(y, m, d, name, year)
+    L = ["主流算法对照（Tania Gabrielle；客人用网上计算器可能看到这些）："]
+    L.append(f"  Day of Birth {g['day']}；Life Purpose {g['life_purpose']}（全部数字相加）；"
+             f"网上另一种 Life Path（月日年各自化简再加）{g['life_path_split']}")
+    if name:
+        L.append(f"  Destiny（出生证明全名 {name}）{g['destiny']}")
+    if year:
+        py, s = g["personal_year"]
+        L.append(f"  个人流年 {py}，Gabrielle 从 {s} 算到下一个生日月前（菲利普斯、网上多从别的日期起算，见 04 号）")
+    return "\n".join(L)
