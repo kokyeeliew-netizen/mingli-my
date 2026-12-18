@@ -64,3 +64,99 @@ def render(y, m, d, this_year):
     out.append(f"   个人流年：{this_year}年={personal_year(m, d, this_year)}，"
                f"{this_year + 1}年={personal_year(m, d, this_year + 1)}")
     return "\n".join(out)
+
+
+# ===== 姓名数（菲利普斯《生命灵数全书》第 13 章）=====
+LETTER = {c: i % 9 + 1 for i, c in enumerate("ABCDEFGHIJKLMNOPQRSTUVWXYZ")}
+VOWELS = set("AEIOU")
+PLANE = {4: "身体", 7: "身体", 10: "身体", 2: "灵魂", 5: "灵魂", 8: "灵魂", 11: "灵魂",
+         3: "心智", 6: "心智", 9: "心智", 22: "身体＋灵魂"}
+
+
+def _red11(n, no_one=False):
+    """加到 1–11 或 22 为止；no_one=True 时 1 改作 10（同主宰数）"""
+    while n > 11 and n != 22:
+        n = sum(int(c) for c in str(n))
+    if no_one and n == 1:
+        n = 10
+    return n
+
+
+def _fmt(n):
+    return "22/4" if n == 22 else str(n)
+
+
+def split_word(word):
+    """一个名字 → (母音数字列表, 子音数字列表)。Y 一般当子音(7)；名字里没有 AEIOU 时 Y 当母音（Lyn、Ty、Lynch）"""
+    w = [c for c in word.upper() if c.isalpha()]
+    y_vowel = not any(c in VOWELS for c in w)
+    v = [LETTER[c] for c in w if c in VOWELS or (c == "Y" and y_vowel)]
+    k = [LETTER[c] for c in w if not (c in VOWELS or (c == "Y" and y_vowel))]
+    return v, k
+
+
+def name_numbers(name):
+    """name：日常使用的名字（可多个字，用空格分开；带连字符的当一个名字）。
+    返回每个名字及合计的 灵魂内驱数(母音)、外在表达数(子音)、完整姓名数，以及姓名九宫格"""
+    words = [x for x in name.replace("-", "").split() if any(c.isalpha() for c in x)]
+    res, allv, allk = [], [], []
+    for w in words:
+        v, k = split_word(w)
+        allv += v
+        allk += k
+        res.append(dict(word=w, vowels=v, consonants=k, soul=_red11(sum(v)) if v else None,
+                        expression=_red11(sum(k)) if k else None, complete=_red11(sum(v) + sum(k), True)))
+    digits = allv + allk
+    grid = {i: digits.count(i) for i in range(1, 10)}
+    total = dict(word=" ".join(words), vowels=allv, consonants=allk, soul=_red11(sum(allv)) if allv else None,
+                 expression=_red11(sum(allk)) if allk else None, complete=_red11(sum(digits), True))
+    return res, total, grid
+
+
+ARROWS = {(1, 2, 3): "计划者之箭", (4, 5, 6): "意志之箭", (7, 8, 9): "活动之箭", (1, 4, 7): "务实之箭",
+          (2, 5, 8): "情绪平衡之箭", (3, 6, 9): "智力之箭", (1, 5, 9): "决心之箭", (3, 5, 7): "灵性之箭"}
+WEAK = {(4, 5, 6): "挫折之箭", (7, 8, 9): "被动之箭", (1, 4, 7): "混乱之箭", (2, 5, 8): "超敏感之箭",
+        (3, 6, 9): "记忆力差之箭", (1, 5, 9): "拖延之箭", (3, 5, 7): "怀疑之箭"}
+
+
+def _arrows(grid):
+    return [v for v in ARROWS if all(grid[i] for i in v)], [v for v in WEAK if not any(grid[i] for i in v)]
+
+
+def render_name(name, birth=None):
+    res, tot, grid = name_numbers(name)
+    out = [f"姓名数（菲利普斯第 13 章；只算日常真正使用的名字）：{tot['word']}"]
+    for r in res + ([tot] if len(res) > 1 else []):
+        lab = "合计" if r is tot else r["word"]
+        out.append(f"  {lab}：母音 {'+'.join(map(str, r['vowels'])) or '无'} → 灵魂内驱数 {_fmt(r['soul']) if r['soul'] else '—'}；"
+                   f"子音 {'+'.join(map(str, r['consonants'])) or '无'} → 外在表达数 {_fmt(r['expression']) if r['expression'] else '—'}；"
+                   f"完整姓名数 {_fmt(r['complete'])}（{PLANE[r['complete']]}层面）")
+    out.append("  姓名九宫格：")
+    for row in [(3, 6, 9), (2, 5, 8), (1, 4, 7)]:
+        out.append("   " + " | ".join((str(k) * grid[k]).ljust(6) if grid[k] else "      " for k in row))
+    st, wk = _arrows(grid)
+    out.append("  姓名图力量之箭：" + ("、".join(f"{ARROWS[v]}({'-'.join(map(str, v))})" for v in st) or "无"))
+    if birth:
+        y, m, d = birth
+        nu = numerology(y, m, d)
+        bst, bwk = _arrows(nu["grid"])
+        rul = 22 if nu["ruling"] == "22/4" else int(nu["ruling"])
+        c = tot["complete"]
+        if c == rul:
+            rel = "与主宰数相同：最大强化"
+        elif PLANE[c] == PLANE[rul] or (22 in (c, rul) and set(PLANE[c].split("＋")) & set(PLANE[rul].split("＋"))):
+            rel = "与主宰数同一层面：该层面平衡强化"
+        else:
+            rel = "与主宰数不同层面：开阔个性"
+        out.append(f"  对照出生图（主宰数 {nu['ruling']}）：完整姓名数 {_fmt(c)} {rel}")
+        fill = [f"{WEAK[v]}({'-'.join(map(str, v))})→姓名图补成{ARROWS[v]}" for v in bwk if v in st]
+        part = [f"{WEAK[v]}({'-'.join(map(str, v))})→姓名图补了{'、'.join(str(i) for i in v if grid[i])}"
+                for v in bwk if v not in st and any(grid[i] for i in v)]
+        none = [f"{WEAK[v]}({'-'.join(map(str, v))})→姓名图也没有" for v in bwk if not any(grid[i] for i in v)]
+        dup = [f"{ARROWS[v]}({'-'.join(map(str, v))})" for v in st if v in bst]
+        missing = [i for i in range(1, 10) if not nu["grid"][i]]
+        gained = [i for i in missing if grid[i]]
+        out.append("  出生图弱点：" + ("；".join(fill + part + none) or "出生图没有弱点之箭"))
+        out.append(f"  出生图缺的数字 {missing or '无'}，姓名图补上 {gained or '无'}")
+        out.append("  ⚠ 与出生图相同的力量之箭（力量过度集中，书中认为最不理想）：" + ("、".join(dup) or "无"))
+    return "\n".join(out)

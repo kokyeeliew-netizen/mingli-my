@@ -19,6 +19,7 @@
   python -m mingli desk [资料码] [y]       # 桌面用：问资料码 → 八字+紫微存成 txt 并打开（Windows 双击 排盘.bat）
 """
 import argparse
+import re
 import os
 import shutil
 import subprocess
@@ -255,7 +256,8 @@ def _main(argv=None):
     for name, hp in (("liuren", "大六壬起课（年 月 日 时 分，或 ke 日干支 月将 占时）"),
                      ("xuankong", "玄空飞星宅盘（运 向=度数，或 运 坐山 [替]）"),
                      ("bazhai", "八宅：坐山 [出生年 性别]"),
-                     ("xingming", "姓名学：姓名 [字=笔画] [坊间] [喜=金水]（复姓写 欧阳/娜娜）")):
+                     ("xingming", "姓名学：姓名 [字=笔画] [坊间] [喜=金水]（复姓写 欧阳/娜娜）"),
+                     ("name", "英文名字的生命灵数：\"名字\" [生日 YYYY-MM-DD]（菲利普斯）")):
         x = sub.add_parser(name, help=hp + ("（出生年以立春为界：1–2 月初出生要用前一年）" if name == "bazhai" else ""))
         x.add_argument("args", nargs="+")
     ck = sub.add_parser("check", help="检查四柱是否自相矛盾（五虎遁、五鼠遁）")
@@ -308,6 +310,15 @@ def _main(argv=None):
         xuankong.main(_check_xuankong(a.args))
     elif a.cmd == "bazhai":
         bazhai.main(_check_bazhai(a.args))
+    elif a.cmd == "name":
+        from . import numerology as nm
+        if not a.args:
+            raise SystemExit('用法：python -m mingli name "Kok Yee Liew" 1987-03-05')
+        b = None
+        if len(a.args) > 1 and re.fullmatch(r"\d{4}-\d{1,2}-\d{1,2}", a.args[-1]):
+            b = tuple(int(x) for x in a.args[-1].split("-"))
+            a.args = a.args[:-1]
+        print(nm.render_name(" ".join(a.args), b))
     elif a.cmd == "xingming":
         from . import xingming
         try:
