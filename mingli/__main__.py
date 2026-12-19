@@ -248,6 +248,9 @@ def _main(argv=None):
     sub = ap.add_subparsers(dest="cmd", required=True)
     _birth_args(sub.add_parser("bazi", help="八字 + 生命灵数"))
     _birth_args(sub.add_parser("ziwei", help="紫微斗数（需要 Node.js）"))
+    ln = sub.add_parser("liunian", help="紫微流年简盘（詹惟中开运农民历：桃花、人脉、血光、功名、破财、贵人、财运、疾厄）")
+    _birth_args(ln)
+    ln.add_argument("--nian", type=int, default=None, help="看哪一年（公历），默认明年，例如 --nian 2027")
     mh = sub.add_parser("meihua", help="梅花易数起卦")
     mh.add_argument("mode", choices=["time", "num"])
     mh.add_argument("nums", type=int, nargs="+")
@@ -284,6 +287,13 @@ def _main(argv=None):
     elif a.cmd == "ziwei":
         lon, tz = resolve_place(a.place)
         sys.exit(_ziwei(a.year, a.month, a.day, a.hour, a.minute, a.sex, lon, a.tz or tz))
+    elif a.cmd == "liunian":
+        import datetime as _dt
+        from . import liunian
+        from .mytime import true_solar
+        lon, tz = resolve_place(a.place)
+        ts = true_solar(_dt.datetime(a.year, a.month, a.day, a.hour, a.minute), lon, a.tz or tz)[0]
+        print(liunian.render(ts, a.nian or _dt.date.today().year + 1))
     elif a.cmd == "ask":
         interactive()
     elif a.cmd == "desk":
